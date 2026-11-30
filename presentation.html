@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Femian — презентация проекта</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#000;color:#f5f7fa;font-family:Arial,sans-serif}main,nav{max-width:1200px;margin:auto;padding:0 5vw}.slide{min-height:72vh;padding:5vh 0 2vh}header{font-weight:bold}h1{font-size:clamp(34px,6vw,72px);margin:7vh 0 5vh}.cover{font-size:clamp(68px,15vw,170px);margin-bottom:1rem}.subtitle{font-size:clamp(23px,4vw,44px);color:#b6ff2e}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}article{background:#12181d;border:1px solid #26313a;padding:24px;min-height:160px}h2{margin-top:0}p{line-height:1.5}article p,details p,#count{color:#aab5bf}.checkout{display:inline-block;background:#ff8a36;color:#000;font-weight:bold;padding:14px 24px;margin-top:20px}details{margin-top:32px;max-width:70ch}summary{cursor:pointer}nav{display:flex;align-items:center;gap:16px;padding-bottom:24px}button{background:#12181d;color:inherit;border:1px solid #26313a;padding:10px 14px;font:inherit;cursor:pointer}button:focus-visible,summary:focus-visible{outline:2px solid #b6ff2e}button:disabled{opacity:.45;cursor:default}@media(max-width:620px){.cards{grid-template-columns:1fr}article{min-height:0;padding:16px}}@media print{.slide[hidden]{display:block}.slide{break-after:page}nav,details{display:none}}
+</style>
+<main><section class="slide" ><header>Femian</header><h1 class="cover">Femian</h1><p class="subtitle">Платформа совместных закупок</p><details><summary>Заметки докладчика</summary><p>Femian — это сайт для совместных закупок. Организатор публикует объявление о сборе, а покупатель выбирает количество и оформляет заказ. Я покажу, как мы пришли к этой идее и что уже реализовано на сайте.</p></details></section><section class="slide" hidden><header>Femian</header><h1>Как менялась идея</h1><div class="cards"><article><h2>Магазин</h2><p>Каталог и корзина</p></article><article><h2>Лента сборов</h2><p>Объявления организатора</p></article><article><h2>Платформа</h2><p>Сборы и заказы в одной базе</p></article></div><details><summary>Заметки докладчика</summary><p>Вначале Femian задумывался как интернет-магазин. Затем проект стал лентой объявлений, где администратор публиковал сборы, а гости могли их читать. В финальной версии появился полный путь покупателя: от просмотра сбора до подтверждения заказа.</p></details></section><section class="slide" hidden><header>Femian</header><h1>Путь покупателя</h1><div class="cards"><article><h2>Сборы</h2><p>Выбрать пост</p></article><article><h2>Корзина</h2><p>Указать количество</p></article><article><h2>Оформление</h2><p>Заполнить данные</p></article></div><span class="checkout">Подтвердить заказ</span><details><summary>Заметки докладчика</summary><p>Можно просматривать сборы без аккаунта. Для оформления заказа нужно войти, выбрать количество и указать контактные данные и адрес доставки. Сумма обновляется при изменении количества, а после подтверждения заказ появляется в личном кабинете.</p></details></section><section class="slide" hidden><header>Femian</header><h1>Что видит администратор</h1><div class="cards"><article><h2>Публикации</h2><p>Обложка, галерея, приём заказов</p></article><article><h2>Покупатели</h2><p>Список по каждому сбору</p></article><article><h2>Заказы</h2><p>Общая таблица и суммы</p></article></div><details><summary>Заметки докладчика</summary><p>Организатор может создавать и редактировать посты, добавлять обложку и фотографии, вручную открывать и закрывать приём заказов. На странице каждого сбора есть список его покупателей. В общей панели видны заказы и суммы по сборам.</p></details></section><section class="slide" hidden><header>Femian</header><h1>Доступ к данным</h1><div class="cards"><article><h2>Гость</h2><p>Просматривает сборы</p></article><article><h2>Покупатель</h2><p>Видит свои заказы</p></article><article><h2>Администратор</h2><p>Управляет постами и видит все заказы</p></article></div><details><summary>Заметки докладчика</summary><p>Вход и хранение данных подключены к Supabase. Пользователь регистрируется по почте и паролю и подтверждает адрес. Права проверяются в самой базе: обычный пользователь видит свои заказы, а администратор получает доступ ко всем заказам.</p></details></section><section class="slide" hidden><header>Femian</header><h1>Что получилось</h1><div class="cards"><article><h2>Интерфейс</h2><p>Русский и английский, мобильная навигация</p></article><article><h2>База данных</h2><p>Профили, посты и заказы</p></article><article><h2>Оплата</h2><p>Организатор подтверждает вручную</p></article></div><details><summary>Заметки докладчика</summary><p>В итоге получился двуязычный сайт на React и Tailwind CSS с мобильной навигацией, личным кабинетом и панелью администратора. Supabase хранит профили, посты и заказы. Платформа фиксирует заявки, а подтверждение оплаты организатор ведёт вручную.</p></details></section></main>
+<nav aria-label="Навигация по слайдам"><button id="prev" disabled>← Назад</button><span id="count" aria-live="polite">1 / 6</span><button id="next">Далее →</button></nav>
+<script>
+const slides = [...document.querySelectorAll('.slide')];
+const prev = document.querySelector('#prev');
+const next = document.querySelector('#next');
+const count = document.querySelector('#count');
+let index = 0;
+function move(step) {
+  const target = Math.max(0, Math.min(index + step, slides.length - 1));
+  if (target === index) return;
+  slides[index].hidden = true;
+  index = target;
+  slides[index].hidden = false;
+  count.textContent = (index + 1) + ' / ' + slides.length;
+  prev.disabled = index === 0;
+  next.disabled = index === slides.length - 1;
+  window.scrollTo(0, 0);
+}
+prev.onclick = () => move(-1);
+next.onclick = () => move(1);
+document.addEventListener('keydown', event => {
+  if (event.key === 'ArrowRight') move(1);
+  if (event.key === 'ArrowLeft') move(-1);
+});
+</script></html>
