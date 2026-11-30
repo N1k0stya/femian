@@ -1,0 +1,2019 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Femian</title>
+  <meta name="description" content="Femian — закрытые сборы и витрина подарков." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.5"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ink: '#000000',
+            char: '#0B0F12',
+            surface: '#12181D',
+            line: '#26313A',
+            fg: '#F5F7FA',
+            muted: '#8A97A3',
+            neon: '#B6FF2E',
+            orange: { DEFAULT: '#FF6B1A', dark: '#E85A0C' },
+            danger: '#FF4D4F',
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style type="text/tailwindcss">
+    @layer base {
+      html, body { background: #000; color: #F5F7FA; }
+      body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+      ::selection { background: #26313A; }
+    }
+    @layer components {
+      .btn { @apply inline-flex items-center justify-center gap-2 h-12 px-6 text-sm font-semibold tracking-wide uppercase transition disabled:opacity-40 disabled:cursor-not-allowed; }
+      .btn-primary { @apply btn bg-neon text-ink hover:bg-[#9fe61f] hover:shadow-[0_0_24px_rgba(182,255,46,0.35)]; }
+      .btn-orange { @apply btn bg-orange text-ink hover:bg-orange-dark hover:shadow-[0_0_24px_rgba(255,107,26,0.35)]; }
+      .btn-secondary { @apply btn border border-line text-fg hover:border-fg/60 hover:bg-surface; }
+      .btn-ghost { @apply btn text-muted hover:text-fg; }
+      .btn-danger { @apply btn border border-danger/50 text-danger hover:bg-danger/10; }
+      .input { @apply w-full h-12 px-4 bg-char border border-line text-fg placeholder:text-muted/60 outline-none transition focus:border-neon focus:ring-1 focus:ring-neon; }
+      .textarea { @apply input h-auto py-3 min-h-[120px]; }
+      .label { @apply block mb-2 text-xs font-medium uppercase tracking-[0.12em] text-muted; }
+      .card { @apply bg-surface border border-line; }
+      .eyebrow { @apply font-mono text-[11px] uppercase tracking-[0.2em] text-muted; }
+      .h1 { @apply text-4xl md:text-6xl font-extrabold tracking-tight leading-[1.05]; }
+      .h2 { @apply text-2xl md:text-3xl font-bold tracking-tight; }
+      .h3 { @apply text-lg font-semibold; }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "react": "https://esm.sh/react@18.3.1",
+        "react/jsx-runtime": "https://esm.sh/react@18.3.1/jsx-runtime",
+        "react-dom": "https://esm.sh/react-dom@18.3.1?external=react",
+        "react-dom/client": "https://esm.sh/react-dom@18.3.1/client?external=react",
+        "react-router-dom": "https://esm.sh/react-router-dom@6.26.2?external=react,react-dom",
+        "htm": "https://esm.sh/htm@3.1.1",
+        "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.45.4"
+      }
+    }
+  </script>
+  <!-- Runtime configuration ("env vars"). Copy config.example.js → config.js and fill in your keys. -->
+  <script>
+// Femian runtime configuration — the "environment variables" of this static app.
+// 1. Copy this file to `config.js` (config.js is git-ignored).
+// 2. Fill in the values. SUPABASE_URL may be the project URL or its /rest/v1/ endpoint.
+//
+// Only PUBLIC keys belong here — everything in this file is shipped to the browser.
+// Secret keys (payment gateway secret, SMTP password, Supabase service_role) must live
+// server-side: in Supabase Edge Function secrets or Supabase Auth → SMTP settings.
+window.FEMIAN_ENV = {
+  // Supabase → Project Settings → API
+  SUPABASE_URL: 'https://wzvrnrcloisntyyvvasq.supabase.co/rest/v1/',
+  SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind6dnJucmNsb2lzbnR5eXZ2YXNxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0Njk3NjYsImV4cCI6MjEwOTA0NTc2Nn0.arlBlSRA0v9JH4gXceKSVg8ckPXj6T4bkHWlwWOXMX0',
+
+  // The only account that receives the Admin role (also enforced in supabase/schema.sql).
+  ADMIN_EMAIL: 'kostyadeiko666@mail.ru',
+
+  // Future integrations (public/publishable keys only).
+  PAYMENT_PROVIDER: '',            // e.g. 'yookassa' | 'stripe' | 'cloudpayments'
+  PAYMENT_PUBLIC_KEY: '',          // publishable key used by the checkout widget
+  PAYMENT_CREATE_INTENT_URL: '',   // your Edge Function that creates a payment with the SECRET key
+  EMAIL_SERVICE_PUBLIC_KEY: '',    // e.g. EmailJS public key, if you add client-side notifications
+  TELEGRAM_BOT_WEBHOOK_URL: '',    // optional: Edge Function that notifies the admin about new orders
+
+  CURRENCY: 'RUB',
+};
+</script>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module">
+import { createClient } from '@supabase/supabase-js';
+import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import htm from 'htm';
+import { HashRouter, Link, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { createRoot } from 'react-dom/client';
+
+// ── lib/config.js ──
+const env = window.FEMIAN_ENV || {};
+
+// Accepts both the project URL and the REST endpoint (…supabase.co/rest/v1/);
+// supabase-js needs the bare project URL.
+const projectUrl = (env.SUPABASE_URL || '').trim().replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '');
+
+const config = {
+  supabaseUrl: projectUrl,
+  supabaseAnonKey: (env.SUPABASE_ANON_KEY || '').trim(),
+  adminEmail: (env.ADMIN_EMAIL || 'kostyadeiko666@mail.ru').toLowerCase(),
+  paymentProvider: env.PAYMENT_PROVIDER || '',
+  paymentPublicKey: env.PAYMENT_PUBLIC_KEY || '',
+  paymentCreateIntentUrl: env.PAYMENT_CREATE_INTENT_URL || '',
+  emailServicePublicKey: env.EMAIL_SERVICE_PUBLIC_KEY || '',
+  telegramWebhookUrl: env.TELEGRAM_BOT_WEBHOOK_URL || '',
+  currency: env.CURRENCY || 'RUB',
+};
+
+const isConfigured = !!(config.supabaseUrl && config.supabaseAnonKey);
+
+// ── lib/api.js ──
+// Data layer: Supabase (auth + database). Access rules live in supabase/schema.sql (RLS),
+// so the checks here only shape the UI — the database enforces them.
+
+
+class ApiError extends Error {
+  constructor(code, detail) {
+    super(code);
+    this.code = code; // i18n key, e.g. 'err.invalidCredentials'
+    this.detail = detail;
+  }
+}
+
+const isAdminUser = (user) =>
+  !!user && user.emailConfirmed && user.email.toLowerCase() === config.adminEmail;
+
+const sb = isConfigured ? createClient(config.supabaseUrl, config.supabaseAnonKey) : null;
+// Where confirmation links send people back. Supabase also needs this address in
+// Authentication → URL Configuration → Redirect URLs (file:// pages can't be used).
+const redirectTo = /^https?:/.test(location.protocol) ? location.origin + location.pathname : undefined;
+
+const toUser = (u) =>
+  u && {
+    id: u.id,
+    email: u.email,
+    emailConfirmed: !!u.email_confirmed_at,
+    pendingEmail: u.new_email || null,
+  };
+
+function fail(error) {
+  const m = (error?.message || '').toLowerCase();
+  if (m.includes('invalid login')) throw new ApiError('err.invalidCredentials');
+  if (m.includes('email not confirmed') || m.includes('email_not_confirmed')) throw new ApiError('err.notConfirmed');
+  if (m.includes('already registered') || m.includes('already been registered') || m.includes('already exists')) throw new ApiError('err.emailTaken');
+  if (m.includes('password')) throw new ApiError('err.weakPassword', error.message);
+  if (m.includes('rate limit') || m.includes('security purposes')) throw new ApiError('err.rateLimit');
+  if (m.includes('post_closed')) throw new ApiError('err.postClosed');
+  if (m.includes('post_not_found')) throw new ApiError('err.notFound');
+  if (m.includes('missing_fields')) throw new ApiError('co.required');
+  if (m.includes('permission denied for table')) throw new ApiError('err.dbGrants');
+  if (m.includes('row-level security') || m.includes('permission')) throw new ApiError('err.forbidden');
+  if ((m.includes('relation') && m.includes('does not exist')) || m.includes('could not find the table') || error?.code === 'PGRST205') throw new ApiError('err.noSchema');
+  throw new ApiError('err.generic', error?.message);
+}
+const ok = ({ data, error }) => {
+  if (error) fail(error);
+  return data;
+};
+const need = () => {
+  if (!sb) throw new ApiError('err.notConfigured');
+  return sb;
+};
+// Writes must carry the signed-in user's token (supabase-js attaches it automatically
+// from the stored session). Fail early with a clear message if the session is gone.
+const needSession = async () => {
+  const { data } = await need().auth.getSession();
+  if (!data.session) throw new ApiError('err.loginRequired');
+  return sb;
+};
+
+const api = {
+  // ───── auth ─────
+  async getUser() {
+    if (!sb) return null;
+    const { data } = await sb.auth.getSession();
+    return toUser(data.session?.user) || null;
+  },
+  onAuthChange(cb) {
+    if (!sb) return () => {};
+    const { data } = sb.auth.onAuthStateChange((_e, session) => cb(toUser(session?.user) || null));
+    return () => data.subscription.unsubscribe();
+  },
+  async signUp({ email, password }) {
+    const data = ok(await need().auth.signUp({ email, password, options: { emailRedirectTo: redirectTo } }));
+    // With email confirmation on, Supabase hides "already registered" behind a user with no identities.
+    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) throw new ApiError('err.emailTaken');
+    if (data.session) await sb.auth.signOut(); // never stay signed in before the email is confirmed
+    return { needsConfirmation: true };
+  },
+  async signIn({ email, password }) {
+    const data = ok(await need().auth.signInWithPassword({ email, password }));
+    if (!data.user?.email_confirmed_at) {
+      await sb.auth.signOut();
+      throw new ApiError('err.notConfirmed');
+    }
+  },
+  async resendConfirmation({ email }) {
+    ok(await need().auth.resend({ type: 'signup', email, options: { emailRedirectTo: redirectTo } }));
+  },
+  async signOut() {
+    ok(await need().auth.signOut());
+  },
+  async changeEmail({ newEmail }) {
+    ok(await need().auth.updateUser({ email: newEmail }, { emailRedirectTo: redirectTo }));
+  },
+
+  // ───── posts ─────
+  async listPosts() {
+    if (!sb) return [];
+    return ok(await sb.from('posts').select('*').order('created_at', { ascending: false }));
+  },
+  async getPost(id) {
+    const data = ok(await need().from('posts').select('*').eq('id', id).maybeSingle());
+    if (!data) throw new ApiError('err.notFound');
+    return data;
+  },
+  async createPost(post) {
+    return ok(await (await needSession()).from('posts').insert(post).select().single());
+  },
+  async updatePost(id, patch) {
+    const data = ok(await (await needSession()).from('posts').update(patch).eq('id', id).select());
+    if (!data.length) throw new ApiError('err.forbidden');
+    return data[0];
+  },
+  async deletePost(id) {
+    ok(await (await needSession()).from('posts').delete().eq('id', id));
+  },
+
+  // ───── orders ─────
+  // One row per cart item, linked by checkout_id. Price, total and buyer email are set by the database.
+  async placeOrder({ items, contact }) {
+    const checkout_id = crypto.randomUUID();
+    const rows = items.map((i) => ({
+      checkout_id,
+      post_id: i.id,
+      quantity: i.qty,
+      buyer_name: contact.fullName.trim(),
+      phone: contact.phone.trim(),
+      address: contact.address.trim(),
+      telegram: contact.telegram.trim(),
+      comment: contact.comment?.trim() || null,
+    }));
+    const data = ok(await (await needSession()).from('orders').insert(rows).select());
+    return {
+      number: Math.min(...data.map((o) => o.number)),
+      total: data.reduce((s, o) => s + Number(o.total_amount), 0),
+    };
+  },
+  async listMyOrders(userId) {
+    return ok(await need().from('orders').select('*').eq('user_id', userId).order('created_at', { ascending: false }));
+  },
+  async adminListOrders() {
+    return ok(await need().from('orders').select('*').order('created_at', { ascending: false }));
+  },
+  async listPostOrders(postId) {
+    return ok(await need().from('orders').select('*').eq('post_id', postId).order('created_at', { ascending: false }));
+  },
+  async adminUpdateOrderStatus(id, status) {
+    ok(await need().from('orders').update({ status }).eq('id', id));
+  },
+};
+
+// Totals per post (cancelled orders excluded).
+function computePostTotals(posts, orders) {
+  const map = new Map(posts.map((p) => [p.id, { post: p, units: 0, collected: 0 }]));
+  for (const o of orders) {
+    if (o.status === 'cancelled') continue;
+    const row = map.get(o.post_id);
+    if (!row) continue;
+    row.units += o.quantity;
+    row.collected += Number(o.total_amount);
+  }
+  return [...map.values()];
+}
+
+// ── lib/i18n.js ──
+// Brand name "Femian" is never translated — it is not part of these dictionaries.
+const BRAND = 'Femian';
+
+const dict = {
+  ru: {
+    'nav.home': 'Главная',
+    'nav.collections': 'Сборы',
+    'nav.orders': 'Заказы',
+    'nav.cart': 'Корзина',
+    'nav.admin': 'Панель',
+    'header.login': 'Войти',
+    'header.profile': 'Профиль',
+    'header.admin': 'Админ',
+    'header.cart': 'Корзина',
+    'header.lang': 'Язык',
+
+    'demo.banner': 'Supabase не настроен: укажите SUPABASE_URL и SUPABASE_ANON_KEY в config.js.',
+
+    'home.title': 'Совместные закупки без посредников',
+    'home.lead': `${BRAND} — платформа закрытых сборов. Организатор публикует сбор, вы добавляете позиции в корзину и фиксируете заказ — дальше организатор связывается с вами в Telegram.`,
+    'home.ctaCollections': 'Смотреть сборы',
+    'home.howTitle': 'Как это работает',
+    'home.step1.t': 'Выберите сбор',
+    'home.step1.d': 'В каждом посте — описание и цена за единицу.',
+    'home.step2.t': 'Зафиксируйте заказ',
+    'home.step2.d': 'Добавьте позиции в корзину и оставьте контакты получателя.',
+    'home.step3.t': 'Получите посылку',
+    'home.step3.d': 'Организатор свяжется в Telegram, подтвердит оплату и отправит заказ.',
+    'home.latest': 'Актуальные сборы',
+    'home.all': 'Все',
+
+    'posts.collectionsTitle': 'Сборы',
+    'posts.collectionsLead': 'Открытые и завершённые партии. Цена фиксируется в момент оформления заказа.',
+    'posts.create': 'Создать пост',
+    'posts.empty': 'Пока здесь пусто.',
+    'posts.emptyAdmin': 'Создайте первый пост — он появится в ленте.',
+    'posts.perUnit': 'за шт.',
+    'posts.closed': 'Приём закрыт',
+    'posts.open': 'Приём заказов открыт',
+    'posts.details': 'Подробнее',
+    'posts.addToCart': 'В корзину',
+    'posts.added': 'Добавлено в корзину',
+    'posts.qty': 'Количество',
+    'posts.edit': 'Редактировать',
+    'posts.delete': 'Удалить',
+    'posts.deleteConfirm': 'Удалить этот пост? Действие нельзя отменить.',
+    'posts.deleted': 'Пост удалён',
+    'posts.back': 'Назад',
+    'posts.collected': 'Собрано',
+
+    'form.createTitle': 'Новый пост',
+    'form.editTitle': 'Редактирование поста',
+    'form.title': 'Заголовок',
+    'form.titleEn': 'Заголовок (EN, необязательно)',
+    'form.description': 'Описание',
+    'form.descriptionEn': 'Описание (EN, необязательно)',
+    'form.image': 'Ссылка на картинку',
+    'form.price': 'Цена за единицу, ₽',
+    'form.isOpen': 'Приём заказов открыт (переключается вручную)',
+    'form.publish': 'Опубликовать',
+    'form.save': 'Сохранить',
+    'form.cancel': 'Отмена',
+    'form.published': 'Пост опубликован',
+    'form.saved': 'Изменения сохранены',
+    'form.preview': 'Превью',
+
+    'cart.title': 'Корзина',
+    'cart.empty': 'В корзине пока пусто',
+    'cart.emptyLead': 'Загляните в раздел «Сборы».',
+    'cart.item': 'Позиция',
+    'cart.price': 'Цена',
+    'cart.qty': 'Кол-во',
+    'cart.sum': 'Сумма',
+    'cart.remove': 'Удалить',
+    'cart.summary': 'Итого по заказу',
+    'cart.items': 'Позиций',
+    'cart.total': 'К оплате',
+    'cart.checkout': 'Оформить заказ',
+    'cart.loginToBuy': 'Войдите, чтобы оформить заказ',
+    'cart.clear': 'Очистить',
+
+    'co.title': 'Оформление заказа',
+    'co.recipient': 'ИНФОРМАЦИЯ О ПОЛУЧАТЕЛЕ',
+    'co.fullName': 'ФИО',
+    'co.fullNamePh': 'Иванов Иван Иванович',
+    'co.phone': 'Номер телефона',
+    'co.telegram': 'Telegram',
+    'co.comment': 'Комментарий / пожелания',
+    'co.commentPh': 'Размер, цвет, удобное время для связи…',
+    'co.confirm': 'ПОДТВЕРДИТЬ И ЗАФИКСИРОВАТЬ ЗАКАЗ',
+    'co.note': 'Оплата подтверждается организатором в Telegram после фиксации заказа.',
+    'co.your': 'Ваш заказ',
+    'co.successTitle': 'Заказ зафиксирован',
+    'co.successLead': 'Номер заказа',
+    'co.successNote': 'Организатор свяжется с вами в Telegram для подтверждения оплаты.',
+    'co.toOrders': 'Мои заказы',
+    'co.toHome': 'На главную',
+    'co.required': 'Обязательное поле',
+    'co.badPhone': 'Введите номер в формате +7 900 000-00-00',
+    'co.badTelegram': 'Username: 5–32 символа, латиница, цифры и _',
+
+    'orders.title': 'Мои заказы',
+    'orders.empty': 'У вас пока нет заказов',
+    'orders.number': 'Заказ',
+    'orders.date': 'Дата',
+    'orders.status': 'Статус',
+    'orders.total': 'Сумма',
+    'orders.items': 'Состав',
+    'orders.loginLead': 'Войдите, чтобы увидеть свои заказы.',
+    'orders.adminHint': 'Вы администратор — все заказы доступны в панели.',
+    'orders.toAdmin': 'Открыть панель',
+    'status.pending': 'Ожидает оплаты',
+    'status.paid': 'Оплачен',
+    'status.completed': 'Выполнен',
+    'status.cancelled': 'Отменён',
+
+    'auth.loginTitle': 'Вход',
+    'auth.email': 'Email',
+    'auth.login': 'Войти',
+    'auth.loggedOut': 'Вы вышли из аккаунта',
+    'auth.welcome': 'Добро пожаловать',
+    'auth.logout': 'Выйти',
+    'auth.loginRequired': 'Требуется вход',
+    'auth.loginRequiredLead': 'Гости могут просматривать сборы, а для заказа нужно войти.',
+    'auth.invalidEmail': 'Введите корректный email',
+
+    'profile.title': 'Профиль',
+    'profile.role': 'Роль',
+    'profile.roleAdmin': 'Администратор',
+    'profile.roleUser': 'Гость',
+    'profile.emailTitle': 'Email',
+    'profile.currentEmail': 'Текущий email',
+    'profile.newEmail': 'Новый email',
+    'profile.changeEmail': 'Сменить email',
+    'profile.emailSent': 'Мы отправили письмо для подтверждения. Email сменится после перехода по ссылке.',
+    'profile.pending': 'Ожидает подтверждения',
+    'profile.emailChanged': 'Email изменён',
+
+    'admin.title': 'Панель администратора',
+    'admin.lead': 'Данные покупателей видны только администратору.',
+    'admin.totalCollected': 'Общая сумма сборов',
+    'admin.ordersCount': 'Заказов',
+    'admin.byPost': 'Сумма по сборам',
+    'admin.post': 'Пост',
+    'admin.collected': 'Собрано',
+    'admin.orders': 'Заказы',
+    'admin.buyer': 'Покупатель',
+    'admin.open': 'Открыть',
+    'admin.orderDetails': 'Детали заказа',
+    'admin.contact': 'Контакты покупателя',
+    'admin.changeStatus': 'Статус заказа',
+    'admin.statusSaved': 'Статус обновлён',
+    'admin.noOrders': 'Заказов пока нет.',
+    'admin.allPosts': 'Все сборы',
+    'admin.filter': 'Фильтр по сбору',
+    'admin.close': 'Закрыть',
+
+    'denied.title': 'Доступ запрещён',
+    'denied.lead': 'Эта страница доступна только администратору.',
+    'nf.title': 'Страница не найдена',
+    'nf.lead': 'Возможно, сбор уже удалён или ссылка устарела.',
+    'common.loading': 'Загрузка…',
+    'common.home': 'На главную',
+    'common.retry': 'Повторить',
+
+    'footer.tagline': 'Закрытые сборы. Небольшие партии, прозрачные условия.',
+    'footer.nav': 'Навигация',
+    'footer.account': 'Аккаунт',
+    'footer.contact': 'Связь',
+    'footer.rights': 'Все права защищены.',
+
+    'err.notConfirmed': 'Email не подтверждён. Перейдите по ссылке из письма.',
+    'err.emailTaken': 'Этот email уже зарегистрирован',
+    'err.badCode': 'Неверный или просроченный код',
+    'err.loginRequired': 'Нужно войти в аккаунт',
+    'err.forbidden': 'Недостаточно прав',
+    'err.notFound': 'Не найдено',
+    'err.postClosed': 'Один из сборов уже закрыт',
+    'err.generic': 'Что-то пошло не так. Попробуйте ещё раз.',
+    'home.aboutTitle': 'О проекте',
+    'home.about1': `${BRAND} — это закрытые сборы на небольшие партии устройств и комплектующих. Мы напрямую договариваемся с мастерскими и производителями и собираем заказы участников в одну партию.`,
+    'home.about2': 'Все сборы ведёт организатор вручную: он публикует посты, открывает и закрывает приём заказов и лично подтверждает каждый заказ и оплату в Telegram.',
+    'co.qty': 'Количество',
+    'auth.loginLead': 'Войдите по email и паролю.',
+    'admin.qty': 'Кол-во',
+    'admin.item': 'Позиции',
+    'auth.registerTitle': 'Регистрация',
+    'auth.registerLead': 'После регистрации подтвердите email по ссылке из письма — без этого войти нельзя.',
+    'auth.password': 'Пароль',
+    'auth.passwordHint': 'Минимум 8 символов',
+    'auth.passwordRepeat': 'Повторите пароль',
+    'auth.passwordMismatch': 'Пароли не совпадают',
+    'auth.register': 'Создать аккаунт',
+    'auth.noAccount': 'Нет аккаунта?',
+    'auth.haveAccount': 'Уже есть аккаунт?',
+    'auth.checkEmailTitle': 'Подтвердите email',
+    'auth.checkEmailLead': 'Мы отправили письмо со ссылкой на',
+    'auth.checkEmailNext': 'Перейдите по ссылке в письме, затем вернитесь и войдите. Письмо может попасть в «Спам».',
+    'auth.resend': 'Отправить письмо ещё раз',
+    'auth.resent': 'Письмо отправлено повторно',
+    'auth.toLogin': 'Перейти ко входу',
+    'posts.buyers': 'Покупатели',
+    'posts.buyersEmpty': 'По этому посту пока никто не заказал.',
+    'posts.buyersHide': 'Скрыть покупателей',
+    'form.cover': 'Обложка (ссылка на картинку)',
+    'form.images': 'Дополнительные фото (ссылки)',
+    'form.addImage': 'Добавить фото',
+    'co.address': 'Адрес доставки',
+    'co.addressPh': 'Город, улица, дом, квартира, индекс',
+    'orders.post': 'Пост',
+    'err.invalidCredentials': 'Неверный email или пароль, либо такого аккаунта нет',
+    'err.weakPassword': 'Пароль слишком простой — минимум 8 символов',
+    'err.rateLimit': 'Слишком много попыток. Подождите минуту и повторите.',
+    'err.noSchema': 'База данных не настроена: выполните supabase/schema.sql в Supabase',
+    'err.notConfigured': 'Supabase не настроен',
+    'err.dbGrants': 'База не выдала сайту доступ к таблицам: выполните supabase/fix-permissions.sql в Supabase',
+  },
+
+  en: {
+    'nav.home': 'Home',
+    'nav.collections': 'Collections',
+    'nav.orders': 'Orders',
+    'nav.cart': 'Cart',
+    'nav.admin': 'Dashboard',
+    'header.login': 'Log in',
+    'header.profile': 'Profile',
+    'header.admin': 'Admin',
+    'header.cart': 'Cart',
+    'header.lang': 'Language',
+
+    'demo.banner': 'Supabase is not configured: set SUPABASE_URL and SUPABASE_ANON_KEY in config.js.',
+
+    'home.title': 'Group buys without middlemen',
+    'home.lead': `${BRAND} is a private group-buy platform. The organiser publishes a collection, you add items to your cart and lock in the order — then the organiser contacts you on Telegram.`,
+    'home.ctaCollections': 'Browse collections',
+    'home.howTitle': 'How it works',
+    'home.step1.t': 'Pick a collection',
+    'home.step1.d': 'Each post has a description and a unit price.',
+    'home.step2.t': 'Lock in your order',
+    'home.step2.d': 'Add items to your cart and leave the recipient’s contacts.',
+    'home.step3.t': 'Receive the parcel',
+    'home.step3.d': 'The organiser contacts you on Telegram, confirms payment and ships.',
+    'home.latest': 'Current collections',
+    'home.all': 'All',
+
+    'posts.collectionsTitle': 'Collections',
+    'posts.collectionsLead': 'Open and closed batches. The price is locked when you place the order.',
+    'posts.create': 'Create post',
+    'posts.empty': 'Nothing here yet.',
+    'posts.emptyAdmin': 'Create the first post — it will appear in the feed.',
+    'posts.perUnit': 'per unit',
+    'posts.closed': 'Closed',
+    'posts.open': 'Open for orders',
+    'posts.details': 'Details',
+    'posts.addToCart': 'Add to cart',
+    'posts.added': 'Added to cart',
+    'posts.qty': 'Quantity',
+    'posts.edit': 'Edit',
+    'posts.delete': 'Delete',
+    'posts.deleteConfirm': 'Delete this post? This cannot be undone.',
+    'posts.deleted': 'Post deleted',
+    'posts.back': 'Back',
+    'posts.collected': 'Collected',
+
+    'form.createTitle': 'New post',
+    'form.editTitle': 'Edit post',
+    'form.title': 'Title',
+    'form.titleEn': 'Title (EN, optional)',
+    'form.description': 'Description',
+    'form.descriptionEn': 'Description (EN, optional)',
+    'form.image': 'Image URL',
+    'form.price': 'Unit price, ₽',
+    'form.isOpen': 'Open for orders (toggled manually)',
+    'form.publish': 'Publish',
+    'form.save': 'Save',
+    'form.cancel': 'Cancel',
+    'form.published': 'Post published',
+    'form.saved': 'Changes saved',
+    'form.preview': 'Preview',
+
+    'cart.title': 'Cart',
+    'cart.empty': 'Your cart is empty',
+    'cart.emptyLead': 'Have a look at the collections.',
+    'cart.item': 'Item',
+    'cart.price': 'Price',
+    'cart.qty': 'Qty',
+    'cart.sum': 'Subtotal',
+    'cart.remove': 'Remove',
+    'cart.summary': 'Order summary',
+    'cart.items': 'Items',
+    'cart.total': 'Total',
+    'cart.checkout': 'Proceed to checkout',
+    'cart.loginToBuy': 'Log in to place an order',
+    'cart.clear': 'Clear',
+
+    'co.title': 'Checkout',
+    'co.recipient': 'RECIPIENT INFORMATION',
+    'co.fullName': 'Full name',
+    'co.fullNamePh': 'John Smith',
+    'co.phone': 'Phone number',
+    'co.telegram': 'Telegram',
+    'co.comment': 'Comments / preferences',
+    'co.commentPh': 'Size, colour, best time to reach you…',
+    'co.confirm': 'CONFIRM AND LOCK IN ORDER',
+    'co.note': 'Payment is confirmed by the organiser on Telegram after the order is locked in.',
+    'co.your': 'Your order',
+    'co.successTitle': 'Order locked in',
+    'co.successLead': 'Order number',
+    'co.successNote': 'The organiser will contact you on Telegram to confirm payment.',
+    'co.toOrders': 'My orders',
+    'co.toHome': 'Back to home',
+    'co.required': 'Required field',
+    'co.badPhone': 'Enter a number like +7 900 000-00-00',
+    'co.badTelegram': 'Username: 5–32 chars, latin letters, digits and _',
+
+    'orders.title': 'My orders',
+    'orders.empty': 'You have no orders yet',
+    'orders.number': 'Order',
+    'orders.date': 'Date',
+    'orders.status': 'Status',
+    'orders.total': 'Total',
+    'orders.items': 'Items',
+    'orders.loginLead': 'Log in to see your orders.',
+    'orders.adminHint': 'You are the admin — every order is in the dashboard.',
+    'orders.toAdmin': 'Open dashboard',
+    'status.pending': 'Awaiting payment',
+    'status.paid': 'Paid',
+    'status.completed': 'Completed',
+    'status.cancelled': 'Cancelled',
+
+    'auth.loginTitle': 'Log in',
+    'auth.email': 'Email',
+    'auth.login': 'Log in',
+    'auth.loggedOut': 'You have logged out',
+    'auth.welcome': 'Welcome',
+    'auth.logout': 'Log out',
+    'auth.loginRequired': 'Login required',
+    'auth.loginRequiredLead': 'Guests can browse collections, but you need to log in to order.',
+    'auth.invalidEmail': 'Enter a valid email',
+
+    'profile.title': 'Profile',
+    'profile.role': 'Role',
+    'profile.roleAdmin': 'Administrator',
+    'profile.roleUser': 'Guest',
+    'profile.emailTitle': 'Email',
+    'profile.currentEmail': 'Current email',
+    'profile.newEmail': 'New email',
+    'profile.changeEmail': 'Change email',
+    'profile.emailSent': 'We sent a confirmation email. Your address changes once you open the link.',
+    'profile.pending': 'Pending confirmation',
+    'profile.emailChanged': 'Email changed',
+
+    'admin.title': 'Admin dashboard',
+    'admin.lead': 'Buyer details are visible to the administrator only.',
+    'admin.totalCollected': 'Total collected',
+    'admin.ordersCount': 'Orders',
+    'admin.byPost': 'Totals by collection',
+    'admin.post': 'Post',
+    'admin.collected': 'Collected',
+    'admin.orders': 'Orders',
+    'admin.buyer': 'Buyer',
+    'admin.open': 'Open',
+    'admin.orderDetails': 'Order details',
+    'admin.contact': 'Buyer contacts',
+    'admin.changeStatus': 'Order status',
+    'admin.statusSaved': 'Status updated',
+    'admin.noOrders': 'No orders yet.',
+    'admin.allPosts': 'All collections',
+    'admin.filter': 'Filter by collection',
+    'admin.close': 'Close',
+
+    'denied.title': 'Access denied',
+    'denied.lead': 'This page is available to the administrator only.',
+    'nf.title': 'Page not found',
+    'nf.lead': 'The collection may have been removed or the link is out of date.',
+    'common.loading': 'Loading…',
+    'common.home': 'Back to home',
+    'common.retry': 'Retry',
+
+    'footer.tagline': 'Private group buys. Small batches, clear terms.',
+    'footer.nav': 'Navigation',
+    'footer.account': 'Account',
+    'footer.contact': 'Contact',
+    'footer.rights': 'All rights reserved.',
+
+    'err.notConfirmed': 'Email not confirmed. Open the link from the email.',
+    'err.emailTaken': 'This email is already registered',
+    'err.badCode': 'Invalid or expired code',
+    'err.loginRequired': 'Please log in',
+    'err.forbidden': 'Not allowed',
+    'err.notFound': 'Not found',
+    'err.postClosed': 'One of the collections is already closed',
+    'err.generic': 'Something went wrong. Please try again.',
+    'home.aboutTitle': 'About',
+    'home.about1': `${BRAND} runs private group buys for small batches of devices and parts. We deal directly with workshops and makers and combine participants’ orders into a single batch.`,
+    'home.about2': 'Every collection is run manually by the organiser: they publish posts, open and close ordering, and personally confirm each order and payment on Telegram.',
+    'co.qty': 'Quantity',
+    'auth.loginLead': 'Log in with your email and password.',
+    'admin.qty': 'Qty',
+    'admin.item': 'Items',
+    'auth.registerTitle': 'Create account',
+    'auth.registerLead': 'After signing up, confirm your email via the link we send — you can’t log in until you do.',
+    'auth.password': 'Password',
+    'auth.passwordHint': 'At least 8 characters',
+    'auth.passwordRepeat': 'Repeat password',
+    'auth.passwordMismatch': 'Passwords do not match',
+    'auth.register': 'Create account',
+    'auth.noAccount': 'No account yet?',
+    'auth.haveAccount': 'Already have an account?',
+    'auth.checkEmailTitle': 'Confirm your email',
+    'auth.checkEmailLead': 'We sent a confirmation link to',
+    'auth.checkEmailNext': 'Open the link in the email, then come back and log in. Check your spam folder too.',
+    'auth.resend': 'Resend email',
+    'auth.resent': 'Email sent again',
+    'auth.toLogin': 'Go to login',
+    'posts.buyers': 'Buyers',
+    'posts.buyersEmpty': 'Nobody has ordered from this post yet.',
+    'posts.buyersHide': 'Hide buyers',
+    'form.cover': 'Cover image (URL)',
+    'form.images': 'Additional photos (URLs)',
+    'form.addImage': 'Add photo',
+    'co.address': 'Delivery address',
+    'co.addressPh': 'City, street, building, flat, postcode',
+    'orders.post': 'Post',
+    'err.invalidCredentials': 'Wrong email or password, or the account does not exist',
+    'err.weakPassword': 'Password is too weak — at least 8 characters',
+    'err.rateLimit': 'Too many attempts. Wait a minute and try again.',
+    'err.noSchema': 'Database is not set up: run supabase/schema.sql in Supabase',
+    'err.notConfigured': 'Supabase is not configured',
+    'err.dbGrants': 'The database has not granted the site access to its tables: run supabase/fix-permissions.sql in Supabase',
+  },
+};
+
+// ── html.js ──
+// JSX-like templates without a build step: html`<div class="x">${value}</div>`.
+// `class` is accepted and mapped to `className`, so Tailwind classes read naturally.
+
+
+function h(type, props, ...children) {
+  if (props && 'class' in props) {
+    const { class: cls, ...rest } = props;
+    props = { ...rest, className: cls };
+  }
+  if (props && 'for' in props) {
+    const { for: htmlFor, ...rest } = props;
+    props = { ...rest, htmlFor };
+  }
+  return createElement(type, props, ...children);
+}
+
+const html = htm.bind(h);
+
+// ── store.js ──
+const safeGet = (k, fallback) => {
+  try { const v = localStorage.getItem(k); return v == null ? fallback : JSON.parse(v); } catch { return fallback; }
+};
+const safeSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+// ───────────── Language ─────────────
+const LangCtx = createContext(null);
+function LangProvider({ children }) {
+  const [lang, setLang] = useState(() => safeGet('femian.lang', 'ru'));
+  useEffect(() => {
+    safeSet('femian.lang', lang);
+    document.documentElement.lang = lang;
+  }, [lang]);
+  const value = useMemo(() => {
+    const t = (key) => dict[lang][key] ?? dict.ru[key] ?? key;
+    const money = (n) =>
+      new Intl.NumberFormat(lang === 'ru' ? 'ru-RU' : 'en-US', {
+        style: 'currency', currency: config.currency, maximumFractionDigits: 0,
+      }).format(Number(n) || 0);
+    const date = (d) =>
+      d ? new Intl.DateTimeFormat(lang === 'ru' ? 'ru-RU' : 'en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(d)) : '—';
+    // Posts may carry an optional English version of title/description.
+    const pick = (post, field) => (lang === 'en' && post?.[`${field}_en`]) || post?.[field] || '';
+    return { lang, setLang, t, money, date, pick };
+  }, [lang]);
+  return html`<${LangCtx.Provider} value=${value}>${children}<//>`;
+}
+const useLang = () => useContext(LangCtx);
+
+// ───────────── Toasts ─────────────
+const ToastCtx = createContext(null);
+function ToastProvider({ children }) {
+  const [toasts, setToasts] = useState([]);
+  const push = useCallback((message, tone = 'info', ttl = 3200) => {
+    const id = Math.random().toString(36).slice(2);
+    setToasts((ts) => [...ts, { id, message, tone }]);
+    setTimeout(() => setToasts((ts) => ts.filter((x) => x.id !== id)), ttl);
+  }, []);
+  const tones = { info: 'border-line', success: 'border-neon/60', error: 'border-danger/60' };
+  return html`<${ToastCtx.Provider} value=${push}>
+    ${children}
+    <div class="fixed z-[60] right-4 left-4 sm:left-auto bottom-24 md:bottom-6 flex flex-col gap-2 items-stretch sm:items-end pointer-events-none" aria-live="polite">
+      ${toasts.map((x) => html`<div key=${x.id} class=${`pointer-events-auto bg-surface border ${tones[x.tone]} px-4 py-3 text-sm max-w-sm shadow-[0_8px_32px_rgba(0,0,0,0.6)]`}>
+        ${x.tone === 'success' && html`<span class="inline-block w-1.5 h-1.5 bg-neon mr-2 align-middle"></span>`}
+        ${x.message}
+      </div>`)}
+    </div>
+  <//>`;
+}
+const useToast = () => useContext(ToastCtx);
+
+// ───────────── Auth ─────────────
+const AuthCtx = createContext(null);
+function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    api.getUser().then((u) => { setUser(u); setReady(true); });
+    return api.onAuthChange((u) => setUser(u));
+  }, []);
+  const value = useMemo(() => ({ user, ready, isAdmin: isAdminUser(user), refresh: async () => setUser(await api.getUser()) }), [user, ready]);
+  return html`<${AuthCtx.Provider} value=${value}>${children}<//>`;
+}
+const useAuth = () => useContext(AuthCtx);
+
+// ───────────── Cart (persisted per browser) ─────────────
+const CartCtx = createContext(null);
+function CartProvider({ children }) {
+  const [items, setItems] = useState(() => safeGet('femian.cart.v3', []));
+  const first = useRef(true);
+  useEffect(() => { if (first.current) { first.current = false; return; } safeSet('femian.cart.v3', items); }, [items]);
+
+  const value = useMemo(() => {
+    const add = (post, qty = 1) =>
+      setItems((xs) => {
+        const found = xs.find((x) => x.id === post.id);
+        if (found) return xs.map((x) => (x.id === post.id ? { ...x, qty: Math.min(99, x.qty + qty) } : x));
+        return [...xs, {
+          id: post.id, kind: post.kind, title: post.title, title_en: post.title_en,
+          image_url: post.cover_image, price: Number(post.price), qty,
+        }];
+      });
+    const setQty = (id, qty) => setItems((xs) => xs.map((x) => (x.id === id ? { ...x, qty: Math.max(1, Math.min(99, qty)) } : x)));
+    const remove = (id) => setItems((xs) => xs.filter((x) => x.id !== id));
+    const clear = () => setItems([]);
+    const count = items.reduce((s, x) => s + x.qty, 0);
+    const total = items.reduce((s, x) => s + x.qty * x.price, 0);
+    return { items, add, setQty, remove, clear, count, total };
+  }, [items]);
+  return html`<${CartCtx.Provider} value=${value}>${children}<//>`;
+}
+const useCart = () => useContext(CartCtx);
+
+// ── components/ui.js ──
+// ───────────── Icons (1.5px stroke, 24px grid) ─────────────
+const paths = {
+  home: 'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z',
+  grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3',
+  cart: 'M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6.2M9 20.5a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1zm8 0a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1z',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  shield: 'M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z',
+  plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
+  x: 'M6 6l12 12M18 6 6 18',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
+  arrowLeft: 'M19 12H5M11 18l-6-6 6-6',
+  arrowRight: 'M5 12h14M13 6l6 6-6 6',
+  logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
+  check: 'M5 12.5 10 17 19 7',
+  lock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4',
+  chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+};
+const Icon = ({ name, size = 20, className = '' }) =>
+  html`<svg width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" strokeLinejoin="miter" class=${className} aria-hidden="true"><path d=${paths[name]} /></svg>`;
+
+// ───────────── Primitives ─────────────
+const Page = ({ children, narrow }) =>
+  html`<main class=${`mx-auto w-full ${narrow ? 'max-w-xl' : 'max-w-6xl'} px-4 md:px-8 py-8 md:py-12`}>${children}</main>`;
+
+const PageHead = ({ eyebrow, title, lead, action }) => html`
+  <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-8 pb-6 border-b border-line">
+    <div>
+      ${eyebrow && html`<p class="eyebrow mb-2">${eyebrow}</p>`}
+      <h1 class="h2">${title}</h1>
+      ${lead && html`<p class="text-muted mt-2 max-w-2xl">${lead}</p>`}
+    </div>
+    ${action}
+  </div>`;
+
+const Field = ({ label, error, hint, children, id }) => html`
+  <div>
+    ${label && html`<label class="label" for=${id}>${label}</label>`}
+    ${children}
+    ${error ? html`<p class="mt-2 text-xs text-danger" role="alert">${error}</p>` : hint && html`<p class="mt-2 text-xs text-muted">${hint}</p>`}
+  </div>`;
+
+const Stepper = ({ value, onChange, min = 1, max = 99, size = 'md' }) => {
+  const h = size === 'sm' ? 'h-9 w-9' : 'h-12 w-12';
+  return html`<div class="inline-flex items-stretch border border-line bg-char">
+    <button type="button" class=${`${h} grid place-items-center text-muted hover:text-fg disabled:opacity-30`} disabled=${value <= min} onClick=${() => onChange(value - 1)} aria-label="−"><${Icon} name="minus" size=${16} /></button>
+    <span class=${`${size === 'sm' ? 'w-9' : 'w-12'} grid place-items-center font-mono text-sm border-x border-line`} aria-live="polite">${value}</span>
+    <button type="button" class=${`${h} grid place-items-center text-muted hover:text-fg disabled:opacity-30`} disabled=${value >= max} onClick=${() => onChange(value + 1)} aria-label="+"><${Icon} name="plus" size=${16} /></button>
+  </div>`;
+};
+
+const StatusBadge = ({ status }) => {
+  const { t } = useLang();
+  const tone = {
+    pending: 'text-orange border-orange/40',
+    paid: 'text-fg border-fg/40',
+    completed: 'text-muted border-line',
+    cancelled: 'text-danger border-danger/40',
+  }[status] || 'text-muted border-line';
+  return html`<span class=${`inline-flex items-center gap-1.5 h-6 px-2 border font-mono text-[11px] uppercase tracking-wider ${tone}`}>
+    <span class="w-1 h-1 bg-current"></span>${t(`status.${status}`)}
+  </span>`;
+};
+
+const Tag = ({ children }) =>
+  html`<span class="inline-flex items-center h-6 px-2 border border-line bg-ink/70 font-mono text-[10px] uppercase tracking-[0.15em] text-muted">${children}</span>`;
+
+const Spinner = () => {
+  const { t } = useLang();
+  return html`<div class="py-24 grid place-items-center text-muted font-mono text-xs uppercase tracking-[0.2em]">${t('common.loading')}</div>`;
+};
+
+const Empty = ({ icon = 'grid', title, lead, action }) => html`
+  <div class="card py-16 px-6 text-center">
+    <div class="mx-auto mb-6 w-14 h-14 grid place-items-center border border-line text-muted"><${Icon} name=${icon} size=${24} /></div>
+    <h2 class="h3">${title}</h2>
+    ${lead && html`<p class="text-muted mt-2">${lead}</p>`}
+    ${action && html`<div class="mt-8">${action}</div>`}
+  </div>`;
+
+const Modal = ({ open, onClose, title, children }) => {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
+  }, [open]);
+  if (!open) return null;
+  return html`<div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6" role="dialog" aria-modal="true">
+    <div class="absolute inset-0 bg-ink/80 backdrop-blur-sm" onClick=${onClose}></div>
+    <div class="relative w-full sm:max-w-lg max-h-[90vh] overflow-y-auto bg-char border border-line">
+      <div class="sticky top-0 flex items-center justify-between px-6 h-16 border-b border-line bg-char">
+        <h2 class="h3">${title}</h2>
+        <button class="w-10 h-10 grid place-items-center text-muted hover:text-fg" onClick=${onClose} aria-label="close"><${Icon} name="x" /></button>
+      </div>
+      <div class="p-6">${children}</div>
+    </div>
+  </div>`;
+};
+
+const Denied = () => {
+  const { t } = useLang();
+  return html`<${Page} narrow>
+    <${Empty} icon="lock" title=${t('denied.title')} lead=${t('denied.lead')}
+      action=${html`<${Link} to="/" class="btn-secondary">${t('common.home')}<//>`} />
+  <//>`;
+};
+
+const LoginRequired = ({ lead }) => {
+  const { t } = useLang();
+  return html`<${Page} narrow>
+    <${Empty} icon="user" title=${t('auth.loginRequired')} lead=${lead || t('auth.loginRequiredLead')}
+      action=${html`<div class="flex flex-col sm:flex-row gap-3 justify-center">
+        <${Link} to=${`/login?next=${encodeURIComponent(location.hash.slice(1) || '/')}`} class="btn-primary">${t('auth.login')}<//>
+        <${Link} to="/register" class="btn-secondary">${t('auth.register')}<//>
+      </div>`} />
+  <//>`;
+};
+
+// ── components/layout.js ──
+const Logo = ({ size = 'md' }) => html`
+  <${Link} to="/" class="group inline-flex items-center gap-2.5" aria-label=${BRAND}>
+    <span class=${`grid place-items-center border border-fg/80 ${size === 'lg' ? 'w-10 h-10' : 'w-8 h-8'}`}>
+      <span class="font-mono text-[13px] font-medium leading-none">F</span>
+    </span>
+    <span class=${`font-extrabold tracking-[0.18em] uppercase ${size === 'lg' ? 'text-xl' : 'text-base'}`}>${BRAND}</span>
+  <//>`;
+
+const NAV = [
+  { to: '/', key: 'nav.home', short: 'nav.home', icon: 'home', end: true },
+  { to: '/collections', key: 'nav.collections', short: 'nav.collections', icon: 'grid' },
+  { to: '/orders', key: 'nav.orders', short: 'nav.orders', icon: 'receipt' },
+  { to: '/cart', key: 'nav.cart', short: 'nav.cart', icon: 'cart' },
+];
+
+const LangToggle = () => {
+  const { lang, setLang, t } = useLang();
+  const b = (code) => html`<button type="button" onClick=${() => setLang(code)} aria-pressed=${lang === code}
+    class=${`h-8 px-2 font-mono text-[11px] tracking-wider transition ${lang === code ? 'text-ink bg-neon' : 'text-muted hover:text-fg'}`}>${code.toUpperCase()}</button>`;
+  return html`<div class="inline-flex items-center border border-line" role="group" aria-label=${t('header.lang')}>${b('ru')}<span class="w-px h-4 bg-line"></span>${b('en')}</div>`;
+};
+
+function Header() {
+  const { t } = useLang();
+  const { user, isAdmin } = useAuth();
+  const { count } = useCart();
+  const toast = useToast();
+  const navigate = useNavigate();
+
+  const logout = async () => {
+    await api.signOut();
+    toast(t('auth.loggedOut'));
+    navigate('/');
+  };
+
+  return html`<header class="sticky top-0 z-40 bg-ink/90 backdrop-blur border-b border-line">
+    ${!isConfigured && html`<div class="bg-char border-b border-line text-center text-[11px] font-mono text-danger px-4 py-1.5">${t('demo.banner')}</div>`}
+    <div class="mx-auto max-w-6xl px-4 md:px-8 h-16 flex items-center gap-4">
+      <${Logo} />
+      ${isAdmin && html`<${Link} to="/admin" class="hidden sm:inline-flex items-center gap-1.5 h-6 px-2 border border-neon/50 text-neon font-mono text-[10px] uppercase tracking-[0.15em] hover:bg-neon/10">
+        <${Icon} name="shield" size=${12} />${t('header.admin')}
+      <//>`}
+
+      <nav class="hidden md:flex items-center gap-1 ml-6" aria-label="main">
+        ${NAV.filter((n) => n.to !== '/cart').map((n) => html`<${NavLink} key=${n.to} to=${n.to} end=${n.end}
+          class=${({ isActive }) => `relative h-16 px-3 inline-flex items-center text-sm transition ${isActive ? 'text-fg after:absolute after:left-3 after:right-3 after:bottom-0 after:h-px after:bg-neon' : 'text-muted hover:text-fg'}`}>${t(n.key)}<//>`)}
+      </nav>
+
+      <div class="ml-auto flex items-center gap-2">
+        <${LangToggle} />
+        ${user
+          ? html`<${Link} to="/profile" class="h-10 inline-flex items-center gap-2 px-2 sm:px-3 border border-line hover:border-fg/50 transition" aria-label=${t('header.profile')}>
+              <span class="w-6 h-6 grid place-items-center bg-surface border border-line font-mono text-[11px] uppercase">${(user.name || user.email)[0]}</span>
+              <span class="hidden lg:inline text-sm max-w-[140px] truncate">${user.name || user.email}</span>
+            <//>
+            <button onClick=${logout} class="hidden sm:grid h-10 w-10 place-items-center border border-line text-muted hover:text-fg hover:border-fg/50" title=${t('auth.logout')} aria-label=${t('auth.logout')}><${Icon} name="logout" size=${18} /></button>`
+          : html`<${Link} to="/login" class="h-10 inline-flex items-center gap-2 px-3 border border-line text-sm hover:border-fg/50 transition">
+              <${Icon} name="user" size=${18} /><span class="hidden sm:inline">${t('header.login')}</span>
+            <//>`}
+        <${Link} to="/cart" class="relative h-10 w-10 grid place-items-center border border-line hover:border-fg/50 transition" aria-label=${`${t('header.cart')}: ${count}`}>
+          <${Icon} name="cart" size=${18} />
+          ${count > 0 && html`<span class="absolute -top-2 -right-2 min-w-[20px] h-5 px-1 grid place-items-center bg-orange text-ink font-mono text-[11px] font-medium">${count}</span>`}
+        <//>
+      </div>
+    </div>
+  </header>`;
+}
+
+function BottomNav() {
+  const { t } = useLang();
+  const { count } = useCart();
+  return html`<nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-ink/95 backdrop-blur border-t border-line pb-[env(safe-area-inset-bottom)]" aria-label="bottom">
+    <ul class="grid grid-cols-4">
+      ${NAV.map((n) => html`<li key=${n.to}>
+        <${NavLink} to=${n.to} end=${n.end} class=${({ isActive }) => `relative flex flex-col items-center justify-center gap-1 h-16 text-[10px] tracking-wide transition ${isActive ? 'text-neon before:absolute before:top-0 before:left-1/4 before:right-1/4 before:h-px before:bg-neon' : 'text-muted'}`}>
+          <span class="relative">
+            <${Icon} name=${n.icon} size=${22} />
+            ${n.to === '/cart' && count > 0 && html`<span class="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 grid place-items-center bg-orange text-ink font-mono text-[9px]">${count}</span>`}
+          </span>
+          <span class="truncate max-w-full px-1">${t(n.short)}</span>
+        <//>
+      </li>`)}
+    </ul>
+  </nav>`;
+}
+
+function Footer() {
+  const { t } = useLang();
+  const { user } = useAuth();
+  const col = (title, links) => html`<div>
+    <p class="eyebrow mb-4">${title}</p>
+    <ul class="space-y-3 text-sm">${links.map(([to, label]) => html`<li key=${to}><${Link} to=${to} class="text-muted hover:text-fg">${label}<//></li>`)}</ul>
+  </div>`;
+  return html`<footer class="border-t border-line bg-char mt-16 pb-20 md:pb-0">
+    <div class="mx-auto max-w-6xl px-4 md:px-8 py-12 grid gap-10 md:grid-cols-4">
+      <div class="md:col-span-2">
+        <${Logo} />
+        <p class="text-muted text-sm mt-4 max-w-sm">${t('footer.tagline')}</p>
+      </div>
+      ${col(t('footer.nav'), [['/collections', t('nav.collections')], ['/orders', t('nav.orders')], ['/cart', t('nav.cart')]])}
+      ${col(t('footer.account'), user ? [['/profile', t('header.profile')], ['/orders', t('orders.title')]] : [['/login', t('auth.login')], ['/register', t('auth.register')]])}
+    </div>
+    <div class="border-t border-line">
+      <div class="mx-auto max-w-6xl px-4 md:px-8 h-14 flex items-center justify-between text-xs text-muted font-mono">
+        <span>© ${new Date().getFullYear()} ${BRAND}. ${t('footer.rights')}</span>
+        <span class="hidden sm:inline">v3.0</span>
+      </div>
+    </div>
+  </footer>`;
+}
+
+function PostCard({ post }) {
+  const { t, money, pick } = useLang();
+  return html`<article class="group card flex flex-col hover:border-fg/30 transition">
+    <${Link} to=${`/post/${post.id}`} class="block relative aspect-[4/3] overflow-hidden border-b border-line bg-char">
+      ${post.cover_image
+        ? html`<img src=${post.cover_image} alt="" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.02] transition duration-500" onError=${(e) => (e.currentTarget.style.visibility = 'hidden')} />`
+        : html`<div class="w-full h-full grid place-items-center text-muted"><${Icon} name="grid" size=${32} /></div>`}
+      ${!post.is_open && html`<div class="absolute top-3 left-3"><${Tag}>${t('posts.closed')}<//></div>`}
+    <//>
+    <div class="p-6 flex flex-col flex-1">
+      <h3 class="h3 leading-snug"><${Link} to=${`/post/${post.id}`} class="hover:underline underline-offset-4 decoration-line">${pick(post, 'title')}<//></h3>
+      <p class="text-muted text-sm mt-2 line-clamp-2">${pick(post, 'description')}</p>
+      <div class="mt-auto pt-6">
+        <p class="text-xl font-bold">${money(post.price)}</p>
+        <p class="text-[11px] text-muted font-mono uppercase tracking-wider">${t('posts.perUnit')}</p>
+      </div>
+    </div>
+  </article>`;
+}
+
+// ── pages/home.js ──
+function useAsync(fn, deps) {
+  const [state, setState] = useState({ loading: true, data: null, error: null });
+  const run = () => {
+    let alive = true;
+    setState((s) => ({ ...s, loading: true, error: null }));
+    fn().then(
+      (data) => alive && setState({ loading: false, data, error: null }),
+      (error) => alive && setState({ loading: false, data: null, error })
+    );
+    return () => { alive = false; };
+  };
+  useEffect(run, deps);
+  return { ...state, reload: run };
+}
+
+function Home() {
+  const { t } = useLang();
+  const { data: posts, loading, error } = useAsync(() => api.listPosts(), []);
+  const latest = (posts || []).slice(0, 6);
+
+  return html`<main>
+    <section class="relative overflow-hidden border-b border-line">
+      <div class="absolute inset-0 opacity-[0.35] pointer-events-none" style=${{
+        backgroundImage: 'linear-gradient(#26313A 1px, transparent 1px), linear-gradient(90deg, #26313A 1px, transparent 1px)',
+        backgroundSize: '48px 48px',
+        maskImage: 'radial-gradient(ellipse at 70% 30%, black 10%, transparent 70%)',
+        WebkitMaskImage: 'radial-gradient(ellipse at 70% 30%, black 10%, transparent 70%)',
+      }}></div>
+      <div class="relative mx-auto max-w-6xl px-4 md:px-8 pt-16 pb-16 md:pt-24 md:pb-24">
+        <h1 class="text-[56px] sm:text-[88px] md:text-[120px] font-extrabold tracking-tight leading-[0.9]">${BRAND}</h1>
+        <p class="mt-6 text-2xl md:text-3xl font-semibold tracking-tight max-w-xl">${t('home.title')}</p>
+        <p class="mt-6 text-muted max-w-xl leading-relaxed">${t('home.lead')}</p>
+        <div class="mt-10 flex flex-col sm:flex-row gap-3">
+          <${Link} to="/collections" class="btn-primary">${t('home.ctaCollections')}<${Icon} name="arrowRight" size=${16} /><//>
+        </div>
+      </div>
+    </section>
+
+    <section id="about" class="mx-auto max-w-6xl px-4 md:px-8 pt-16 grid gap-8 md:grid-cols-[240px_1fr]">
+      <h2 class="h2">${t('home.aboutTitle')}</h2>
+      <div class="space-y-4 text-muted leading-relaxed max-w-3xl">
+        <p class="text-fg">${t('home.about1')}</p>
+        <p>${t('home.about2')}</p>
+      </div>
+    </section>
+
+    <section class="mx-auto max-w-6xl px-4 md:px-8 py-16">
+      <h2 class="h2 mb-8">${t('home.howTitle')}</h2>
+      <ol class="grid md:grid-cols-3 border border-line">
+        ${[1, 2, 3].map((n) => html`<li key=${n} class=${`p-6 md:p-8 bg-char ${n > 1 ? 'border-t md:border-t-0 md:border-l border-line' : ''}`}>
+          <span class="font-mono text-xs text-muted">0${n}</span>
+          <h3 class="h3 mt-4">${t(`home.step${n}.t`)}</h3>
+          <p class="text-muted text-sm mt-2 leading-relaxed">${t(`home.step${n}.d`)}</p>
+        </li>`)}
+      </ol>
+    </section>
+
+    <section class="mx-auto max-w-6xl px-4 md:px-8 pb-16">
+      <div class="flex items-end justify-between mb-8">
+        <h2 class="h2">${t('home.latest')}</h2>
+        <${Link} to="/collections" class="text-sm text-muted hover:text-fg inline-flex items-center gap-2">${t('home.all')}<${Icon} name="arrowRight" size=${16} /><//>
+      </div>
+      ${loading ? html`<${Spinner} />` : error ? html`<p class="card p-6 text-danger text-sm">${t(error.code || 'err.generic')}</p>` : html`<div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        ${latest.map((p) => html`<${PostCard} key=${p.id} post=${p} />`)}
+      </div>`}
+    </section>
+  </main>`;
+}
+
+// ── pages/misc.js ──
+function NotFound() {
+  const { t } = useLang();
+  return html`<${Page} narrow>
+    <div class="py-16 text-center">
+      <p class="font-mono text-[96px] md:text-[140px] font-medium leading-none text-line">404</p>
+      <h1 class="h2 mt-6">${t('nf.title')}</h1>
+      <p class="text-muted mt-3">${t('nf.lead')}</p>
+      <${Link} to="/" class="btn-primary mt-10">${t('common.home')}<//>
+    </div>
+  <//>`;
+}
+
+// ── pages/posts.js ──
+function PostList() {
+  const { t } = useLang();
+  const { isAdmin } = useAuth();
+  const { data, loading, error } = useAsync(() => api.listPosts(), []);
+  const create = isAdmin && html`<${Link} to="/create-post" class="btn-primary self-start md:self-auto"><${Icon} name="plus" size=${16} />${t('posts.create')}<//>`;
+
+  return html`<${Page}>
+    <${PageHead} eyebrow=${t('nav.collections')} title=${t('posts.collectionsTitle')} lead=${t('posts.collectionsLead')} action=${create} />
+    ${loading ? html`<${Spinner} />`
+      : error ? html`<${Empty} icon="x" title=${t(error.code || 'err.generic')} />`
+      : !data.length ? html`<${Empty} icon="grid" title=${t('posts.empty')} lead=${isAdmin ? t('posts.emptyAdmin') : null} action=${create} />`
+      : html`<div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">${data.map((p) => html`<${PostCard} key=${p.id} post=${p} />`)}</div>`}
+  <//>`;
+}
+
+function PostDetail() {
+  const { id } = useParams();
+  const { t, money, pick } = useLang();
+  const { isAdmin } = useAuth();
+  const cart = useCart();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const { data: post, loading, error } = useAsync(() => api.getPost(id), [id]);
+  const [qty, setQty] = useState(1);
+  const [photo, setPhoto] = useState(0);
+  const [showBuyers, setShowBuyers] = useState(false);
+
+  if (loading) return html`<${Spinner} />`;
+  if (error || !post) return html`<${NotFound} />`;
+
+  const photos = [post.cover_image, ...(post.images || [])].filter(Boolean);
+  const current = photos[Math.min(photo, photos.length - 1)];
+  const add = () => {
+    cart.add(post, qty);
+    toast(`${t('posts.added')}: ${pick(post, 'title')} × ${qty}`, 'success');
+  };
+  const remove = async () => {
+    if (!confirm(t('posts.deleteConfirm'))) return;
+    try {
+      await api.deletePost(post.id);
+      cart.remove(post.id);
+      toast(t('posts.deleted'));
+      navigate('/collections');
+    } catch (e) { toast(t(e.code || 'err.generic'), 'error'); }
+  };
+
+  return html`<${Page}>
+    <button onClick=${() => navigate(-1)} class="mb-6 inline-flex items-center gap-2 text-sm text-muted hover:text-fg"><${Icon} name="arrowLeft" size=${16} />${t('posts.back')}</button>
+    <div class="grid gap-8 lg:gap-12 lg:grid-cols-2">
+      <div>
+        <div class="card aspect-square overflow-hidden">
+          ${current ? html`<img src=${current} alt=${pick(post, 'title')} class="w-full h-full object-cover" />`
+            : html`<div class="w-full h-full grid place-items-center text-muted"><${Icon} name="grid" size=${48} /></div>`}
+        </div>
+        ${photos.length > 1 && html`<div class="mt-3 grid grid-cols-5 gap-2">
+          ${photos.map((src, i) => html`<button key=${src + i} type="button" onClick=${() => setPhoto(i)} aria-label=${`${i + 1}`}
+            class=${`aspect-square overflow-hidden border bg-char transition ${i === photo ? 'border-neon' : 'border-line hover:border-fg/50'}`}>
+            <img src=${src} alt="" loading="lazy" class="w-full h-full object-cover" />
+          </button>`)}
+        </div>`}
+      </div>
+      <div class="flex flex-col">
+        <div class="flex gap-2 mb-4"><${Tag}>${t(post.is_open ? 'posts.open' : 'posts.closed')}<//></div>
+        <h1 class="text-3xl md:text-4xl font-bold tracking-tight leading-tight">${pick(post, 'title')}</h1>
+        <p class="mt-6 text-3xl font-bold">${money(post.price)} <span class="text-sm font-normal text-muted">/ ${t('posts.perUnit')}</span></p>
+
+        <p class="mt-6 text-muted leading-relaxed whitespace-pre-line">${pick(post, 'description')}</p>
+
+        <div class="mt-8 pt-8 border-t border-line flex flex-col sm:flex-row gap-3 sm:items-end">
+          <div>
+            <p class="label">${t('posts.qty')}</p>
+            <${Stepper} value=${qty} onChange=${setQty} />
+          </div>
+          <button class="btn-primary flex-1" disabled=${!post.is_open} onClick=${add}>
+            <${Icon} name="cart" size=${18} />${post.is_open ? t('posts.addToCart') : t('posts.closed')}
+          </button>
+        </div>
+
+        ${isAdmin && html`<div class="mt-6 grid grid-cols-2 gap-3">
+          <${Link} to=${`/edit-post/${post.id}`} class="btn-secondary"><${Icon} name="edit" size=${16} />${t('posts.edit')}<//>
+          <button class="btn-danger" onClick=${remove}><${Icon} name="trash" size=${16} />${t('posts.delete')}</button>
+          <button class="btn-secondary col-span-2" onClick=${() => setShowBuyers((v) => !v)} aria-expanded=${showBuyers}>
+            <${Icon} name="user" size=${16} />${t(showBuyers ? 'posts.buyersHide' : 'posts.buyers')}
+          </button>
+        </div>`}
+      </div>
+    </div>
+    ${isAdmin && showBuyers && html`<${PostBuyers} postId=${post.id} />`}
+  <//>`;
+}
+
+// Admin-only panel: everyone who ordered from this post, with their checkout details.
+function PostBuyers({ postId }) {
+  const { t, money, date } = useLang();
+  const { data, loading, error } = useAsync(() => api.listPostOrders(postId), [postId]);
+  if (loading) return html`<${Spinner} />`;
+  if (error) return html`<p class="mt-8 text-danger text-sm">${t(error.code || 'err.generic')}</p>`;
+  const live = data.filter((o) => o.status !== 'cancelled');
+  const units = live.reduce((s, o) => s + o.quantity, 0);
+  const sum = live.reduce((s, o) => s + Number(o.total_amount), 0);
+  return html`<section class="mt-12">
+    <div class="flex flex-wrap items-end justify-between gap-4 mb-4">
+      <h2 class="h3">${t('posts.buyers')} <span class="text-muted font-mono text-sm">(${data.length})</span></h2>
+      <p class="text-sm text-muted">${t('admin.qty')}: <span class="text-fg font-mono">${units}</span> · ${t('posts.collected')}: <span class="text-fg font-semibold">${money(sum)}</span></p>
+    </div>
+    ${!data.length ? html`<div class="card p-8 text-center text-muted">${t('posts.buyersEmpty')}</div>` : html`
+    <div class="card overflow-x-auto">
+      <table class="w-full text-sm min-w-[1000px]">
+        <thead><tr class="border-b border-line eyebrow text-left">
+          <th class="pl-6 px-4 h-12 font-normal">${t('orders.number')}</th>
+          <th class="px-4 font-normal">${t('co.fullName')}</th>
+          <th class="px-4 font-normal">Email</th>
+          <th class="px-4 font-normal">${t('co.phone')}</th>
+          <th class="px-4 font-normal">Telegram</th>
+          <th class="px-4 font-normal">${t('co.address')}</th>
+          <th class="px-4 font-normal text-right">${t('admin.qty')}</th>
+          <th class="px-4 font-normal text-right">${t('orders.total')}</th>
+          <th class="pr-6 px-4 font-normal">${t('orders.status')}</th>
+        </tr></thead>
+        <tbody>
+          ${data.map((o) => html`<tr key=${o.id} class="border-b border-line last:border-b-0 align-top">
+            <td class="pl-6 px-4 py-4 font-mono whitespace-nowrap">#${o.number}<div class="text-[11px] text-muted">${date(o.created_at)}</div></td>
+            <td class="px-4 py-4">${o.buyer_name}${o.comment && html`<div class="text-xs text-muted mt-1 whitespace-pre-line">${o.comment}</div>`}</td>
+            <td class="px-4 py-4 text-muted break-all"><a href=${`mailto:${o.email}`} class="hover:text-fg">${o.email}</a></td>
+            <td class="px-4 py-4 whitespace-nowrap"><a href=${`tel:${o.phone.replace(/[^\d+]/g, '')}`}>${o.phone}</a></td>
+            <td class="px-4 py-4"><a href=${`https://t.me/${o.telegram.replace(/^@/, '')}`} target="_blank" rel="noopener noreferrer" class="underline underline-offset-4 decoration-line">${o.telegram}</a></td>
+            <td class="px-4 py-4 text-muted max-w-[220px]">${o.address}</td>
+            <td class="px-4 py-4 text-right font-mono">${o.quantity}</td>
+            <td class="px-4 py-4 text-right font-semibold whitespace-nowrap">${money(o.total_amount)}</td>
+            <td class="pr-6 px-4 py-4"><${StatusBadge} status=${o.status} /></td>
+          </tr>`)}
+        </tbody>
+      </table>
+    </div>`}
+  </section>`;
+}
+
+const emptyForm = () => ({
+  title: '', title_en: '', description: '', description_en: '', cover_image: '', images: [''], price: '', is_open: true,
+});
+
+function PostForm({ mode }) {
+  const { id } = useParams();
+  const { t } = useLang();
+  const { isAdmin, ready } = useAuth();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const [form, setForm] = useState(emptyForm);
+  const [errors, setErrors] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(mode === 'create');
+
+  useEffect(() => {
+    if (mode !== 'edit') return;
+    api.getPost(id).then((p) => {
+      setForm({
+        ...emptyForm(), ...p,
+        title_en: p.title_en || '', description_en: p.description_en || '', cover_image: p.cover_image || '',
+        images: p.images?.length ? p.images : [''], price: p.price,
+      });
+      setLoaded(true);
+    }, () => setLoaded('missing'));
+  }, [id, mode]);
+
+  if (!ready) return html`<${Spinner} />`;
+  if (!isAdmin) return html`<${Denied} />`;
+  if (loaded === 'missing') return html`<${NotFound} />`;
+  if (!loaded) return html`<${Spinner} />`;
+
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
+  const setImage = (i, v) => setForm((f) => ({ ...f, images: f.images.map((x, j) => (j === i ? v : x)) }));
+  const addImage = () => setForm((f) => ({ ...f, images: [...f.images, ''] }));
+  const removeImage = (i) => setForm((f) => ({ ...f, images: f.images.length > 1 ? f.images.filter((_, j) => j !== i) : [''] }));
+
+  const submit = async (e) => {
+    e.preventDefault();
+    const errs = {};
+    if (!form.title.trim()) errs.title = t('co.required');
+    if (!form.description.trim()) errs.description = t('co.required');
+    if (form.price === '' || Number(form.price) < 0) errs.price = t('co.required');
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+    const payload = {
+      title: form.title.trim(),
+      title_en: form.title_en.trim() || null,
+      description: form.description.trim(),
+      description_en: form.description_en.trim() || null,
+      cover_image: form.cover_image.trim() || null,
+      images: form.images.map((x) => x.trim()).filter(Boolean),
+      price: Number(form.price),
+      is_open: form.is_open,
+    };
+    setBusy(true);
+    try {
+      const saved = mode === 'edit' ? await api.updatePost(id, payload) : await api.createPost(payload);
+      toast(t(mode === 'edit' ? 'form.saved' : 'form.published'), 'success');
+      navigate(`/post/${saved.id}`);
+    } catch (err) {
+      toast(t(err.code || 'err.generic'), 'error');
+    } finally { setBusy(false); }
+  };
+
+  return html`<${Page}>
+    <${PageHead} eyebrow=${t('header.admin')} title=${t(mode === 'edit' ? 'form.editTitle' : 'form.createTitle')} />
+    <div class="grid gap-8 lg:grid-cols-[1fr_340px]">
+      <form onSubmit=${submit} class="card p-6 md:p-8 space-y-6" noValidate>
+        <${Field} id="f-title" label=${t('form.title')} error=${errors.title}><input id="f-title" class="input" value=${form.title} onInput=${set('title')} maxLength=${160} /><//>
+        <${Field} id="f-desc" label=${t('form.description')} error=${errors.description}><textarea id="f-desc" class="textarea" rows=${6} value=${form.description} onInput=${set('description')}></textarea><//>
+        <${Field} id="f-cover" label=${t('form.cover')}><input id="f-cover" class="input" type="url" placeholder="https://…" value=${form.cover_image} onInput=${set('cover_image')} /><//>
+        <div>
+          <p class="label">${t('form.images')}</p>
+          <div class="space-y-3">
+            ${form.images.map((src, i) => html`<div key=${i} class="flex gap-3">
+              <div class="w-12 h-12 shrink-0 border border-line bg-char overflow-hidden">${src.trim() && html`<img src=${src} alt="" class="w-full h-full object-cover" />`}</div>
+              <input class="input" type="url" placeholder="https://…" value=${src} onInput=${(e) => setImage(i, e.target.value)} aria-label=${`${t('form.images')} ${i + 1}`} />
+              <button type="button" class="w-12 h-12 shrink-0 grid place-items-center border border-line text-muted hover:text-danger" onClick=${() => removeImage(i)} aria-label=${t('cart.remove')}><${Icon} name="x" size=${16} /></button>
+            </div>`)}
+          </div>
+          <button type="button" class="btn-ghost h-10 px-0 mt-2" onClick=${addImage}><${Icon} name="plus" size=${16} />${t('form.addImage')}</button>
+        </div>
+        <div class="sm:w-1/2">
+          <${Field} id="f-price" label=${t('form.price')} error=${errors.price}><input id="f-price" class="input" type="number" min="0" step="1" value=${form.price} onInput=${set('price')} /><//>
+        </div>
+        <details class="border border-line">
+          <summary class="cursor-pointer px-4 h-12 flex items-center text-sm text-muted hover:text-fg">EN</summary>
+          <div class="p-4 pt-2 space-y-6">
+            <${Field} id="f-title-en" label=${t('form.titleEn')}><input id="f-title-en" class="input" value=${form.title_en} onInput=${set('title_en')} /><//>
+            <${Field} id="f-desc-en" label=${t('form.descriptionEn')}><textarea id="f-desc-en" class="textarea" value=${form.description_en} onInput=${set('description_en')}></textarea><//>
+          </div>
+        </details>
+        <label class="flex items-center gap-3 text-sm cursor-pointer">
+          <input type="checkbox" class="w-5 h-5 accent-[#B6FF2E]" checked=${form.is_open} onChange=${set('is_open')} />${t('form.isOpen')}
+        </label>
+        <div class="flex flex-col-reverse sm:flex-row gap-3 pt-2">
+          <button type="button" class="btn-secondary" onClick=${() => navigate(-1)}>${t('form.cancel')}</button>
+          <button class="btn-primary flex-1" disabled=${busy}>${t(mode === 'edit' ? 'form.save' : 'form.publish')}</button>
+        </div>
+      </form>
+      <aside>
+        <p class="eyebrow mb-3">${t('form.preview')}</p>
+        <div class="pointer-events-none">
+          <${PostCard} post=${{ ...form, id: 'preview', title: form.title || t('form.title'), description: form.description || t('form.description'),
+            price: Number(form.price) || 0, title_en: form.title_en || null, description_en: form.description_en || null }} />
+        </div>
+      </aside>
+    </div>
+  <//>`;
+}
+
+// ── pages/shop.js ──
+const Thumb = ({ src }) => html`<div class="w-16 h-16 md:w-20 md:h-20 shrink-0 border border-line bg-char overflow-hidden">
+  ${src ? html`<img src=${src} alt="" class="w-full h-full object-cover" />` : html`<div class="w-full h-full grid place-items-center text-muted"><${Icon} name="grid" /></div>`}
+</div>`;
+
+function Cart() {
+  const { t, money, pick } = useLang();
+  const { user } = useAuth();
+  const cart = useCart();
+  const navigate = useNavigate();
+
+  if (!cart.items.length) {
+    return html`<${Page}>
+      <${PageHead} title=${t('cart.title')} />
+      <${Empty} icon="cart" title=${t('cart.empty')} lead=${t('cart.emptyLead')}
+        action=${html`<${Link} to="/collections" class="btn-primary">${t('home.ctaCollections')}<//>`} />
+    <//>`;
+  }
+
+  return html`<${Page}>
+    <${PageHead} title=${t('cart.title')} action=${html`<button class="btn-ghost h-10 px-0 self-start md:self-auto" onClick=${cart.clear}>${t('cart.clear')}</button>`} />
+    <div class="grid gap-8 lg:grid-cols-[1fr_360px] items-start">
+      <div class="card">
+        <div class="hidden md:grid grid-cols-[1fr_120px_140px_120px_48px] gap-4 px-6 h-12 items-center border-b border-line eyebrow">
+          <span>${t('cart.item')}</span><span>${t('cart.price')}</span><span>${t('cart.qty')}</span><span class="text-right">${t('cart.sum')}</span><span></span>
+        </div>
+        <ul>
+          ${cart.items.map((it) => html`<li key=${it.id} class="grid grid-cols-[auto_1fr_auto] md:grid-cols-[1fr_120px_140px_120px_48px] gap-4 items-center p-4 md:px-6 border-b border-line last:border-b-0">
+            <div class="contents md:flex md:items-center md:gap-4 min-w-0">
+              <${Thumb} src=${it.image_url} />
+              <div class="min-w-0">
+                <${Link} to=${`/post/${it.id}`} class="font-medium hover:underline underline-offset-4 line-clamp-2">${pick(it, 'title')}<//>
+                <p class="md:hidden text-sm text-muted mt-1">${money(it.price)}</p>
+                <div class="md:hidden mt-3"><${Stepper} size="sm" value=${it.qty} onChange=${(q) => cart.setQty(it.id, q)} /></div>
+              </div>
+            </div>
+            <span class="hidden md:block text-muted">${money(it.price)}</span>
+            <div class="hidden md:block"><${Stepper} size="sm" value=${it.qty} onChange=${(q) => cart.setQty(it.id, q)} /></div>
+            <span class="hidden md:block text-right font-semibold">${money(it.price * it.qty)}</span>
+            <div class="flex flex-col items-end gap-3 md:block">
+              <button class="w-10 h-10 grid place-items-center text-muted hover:text-danger" onClick=${() => cart.remove(it.id)} aria-label=${t('cart.remove')} title=${t('cart.remove')}><${Icon} name="trash" size=${18} /></button>
+              <span class="md:hidden font-semibold">${money(it.price * it.qty)}</span>
+            </div>
+          </li>`)}
+        </ul>
+      </div>
+      <aside class="card p-6 lg:sticky lg:top-24">
+        <h2 class="eyebrow mb-6">${t('cart.summary')}</h2>
+        <dl class="space-y-3 text-sm">
+          <div class="flex justify-between"><dt class="text-muted">${t('cart.items')}</dt><dd>${cart.count}</dd></div>
+          <div class="flex justify-between pt-4 mt-4 border-t border-line text-lg font-bold"><dt>${t('cart.total')}</dt><dd>${money(cart.total)}</dd></div>
+        </dl>
+        <button class="btn-orange w-full mt-6" onClick=${() => navigate(user ? '/checkout' : '/login?next=/checkout')}>
+          ${user ? t('cart.checkout') : t('cart.loginToBuy')}<${Icon} name="arrowRight" size=${16} />
+        </button>
+      </aside>
+    </div>
+  <//>`;
+}
+
+const PHONE_RE = /^\+?[\d\s\-()]{10,20}$/;
+const TG_RE = /^@?[A-Za-z0-9_]{5,32}$/;
+
+function Checkout() {
+  const { t, money, pick } = useLang();
+  const { user, ready } = useAuth();
+  const cart = useCart();
+  const toast = useToast();
+  const [form, setForm] = useState({ fullName: '', phone: '', address: '', telegram: '', comment: '' });
+  const [errors, setErrors] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(null);
+
+  if (!ready) return html`<${Spinner} />`;
+  if (!user) return html`<${LoginRequired} />`;
+
+  if (done) {
+    return html`<${Page} narrow>
+      <div class="card p-8 md:p-12 text-center">
+        <div class="mx-auto w-16 h-16 grid place-items-center border border-neon text-neon"><${Icon} name="check" size=${28} /></div>
+        <h1 class="h2 mt-8">${t('co.successTitle')}</h1>
+        <p class="mt-4 text-muted">${t('co.successLead')}</p>
+        <p class="mt-1 font-mono text-2xl">#${done.number}</p>
+        <p class="mt-2 text-lg font-semibold">${money(done.total)}</p>
+        <p class="mt-6 text-sm text-muted max-w-sm mx-auto">${t('co.successNote')}</p>
+        <div class="mt-10 flex flex-col sm:flex-row gap-3 justify-center">
+          <${Link} to="/orders" class="btn-primary">${t('co.toOrders')}<//>
+          <${Link} to="/" class="btn-secondary">${t('co.toHome')}<//>
+        </div>
+      </div>
+    <//>`;
+  }
+
+  if (!cart.items.length) {
+    return html`<${Page} narrow><${Empty} icon="cart" title=${t('cart.empty')} lead=${t('cart.emptyLead')}
+      action=${html`<${Link} to="/collections" class="btn-primary">${t('home.ctaCollections')}<//>`} /><//>`;
+  }
+
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const submit = async (e) => {
+    e.preventDefault();
+    const errs = {};
+    if (!form.fullName.trim()) errs.fullName = t('co.required');
+    if (!form.phone.trim()) errs.phone = t('co.required');
+    else if (!PHONE_RE.test(form.phone.trim())) errs.phone = t('co.badPhone');
+    if (!form.address.trim()) errs.address = t('co.required');
+    if (!form.telegram.trim()) errs.telegram = t('co.required');
+    else if (!TG_RE.test(form.telegram.trim())) errs.telegram = t('co.badTelegram');
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+    setBusy(true);
+    try {
+      const tg = form.telegram.trim();
+      const order = await api.placeOrder({
+        items: cart.items,
+        contact: { ...form, telegram: tg.startsWith('@') ? tg : `@${tg}` },
+      });
+      // Payment hook point: when PAYMENT_CREATE_INTENT_URL is configured, redirect to the gateway here.
+      cart.clear();
+      setDone(order);
+      window.scrollTo(0, 0);
+    } catch (err) {
+      toast(t(err.code || 'err.generic'), 'error');
+    } finally { setBusy(false); }
+  };
+
+  const input = (k, props = {}) => html`<${Field} id=${`co-${k}`} label=${props.label} error=${errors[k]}>
+    <input id=${`co-${k}`} class=${`input ${errors[k] ? 'border-danger' : ''}`} value=${form[k]} onInput=${set(k)} aria-invalid=${!!errors[k]} ...${props.attrs} />
+  <//>`;
+
+  return html`<${Page}>
+    <${PageHead} title=${t('co.title')} />
+    <form onSubmit=${submit} noValidate class="grid gap-8 lg:grid-cols-[1fr_360px] items-start">
+      <section class="card p-6 md:p-8">
+        <h2 class="font-mono text-sm tracking-[0.2em] mb-8 pb-4 border-b border-line">${t('co.recipient')}</h2>
+        <div class="space-y-6">
+          ${input('fullName', { label: t('co.fullName'), attrs: { autoComplete: 'name', placeholder: t('co.fullNamePh') } })}
+          <div class="grid sm:grid-cols-2 gap-6">
+            ${input('phone', { label: t('co.phone'), attrs: { type: 'tel', autoComplete: 'tel', inputMode: 'tel', placeholder: '+7 900 000-00-00' } })}
+            ${input('telegram', { label: t('co.telegram'), attrs: { placeholder: '@username', autoCapitalize: 'off', spellCheck: false } })}
+          </div>
+          ${input('address', { label: t('co.address'), attrs: { autoComplete: 'street-address', placeholder: t('co.addressPh') } })}
+          <${Field} id="co-comment" label=${t('co.comment')}>
+            <textarea id="co-comment" class="textarea" rows=${4} value=${form.comment} onInput=${set('comment')} placeholder=${t('co.commentPh')}></textarea>
+          <//>
+          <div>
+            <p class="label">${t('co.qty')}</p>
+            <ul class="border border-line divide-y divide-line">
+              ${cart.items.map((it) => html`<li key=${it.id} class="flex items-center gap-4 p-3">
+                <div class="flex-1 min-w-0">
+                  <p class="text-sm line-clamp-1">${pick(it, 'title')}</p>
+                  <p class="text-xs text-muted font-mono mt-1">${money(it.price)} / ${t('posts.perUnit')}</p>
+                </div>
+                <${Stepper} size="sm" value=${it.qty} onChange=${(q) => cart.setQty(it.id, q)} />
+              </li>`)}
+            </ul>
+          </div>
+          <p class="text-xs text-muted">Email: <span class="text-fg">${user.email}</span></p>
+        </div>
+        <button class="btn-orange w-full h-auto min-h-[64px] py-4 mt-8 text-base leading-snug" disabled=${busy}>
+          ${t('co.confirm')} (${money(cart.total)})
+        </button>
+        <p class="text-xs text-muted mt-4 text-center">${t('co.note')}</p>
+      </section>
+      <aside class="card p-6 lg:sticky lg:top-24">
+        <h2 class="eyebrow mb-6">${t('co.your')}</h2>
+        <ul class="space-y-4">
+          ${cart.items.map((it) => html`<li key=${it.id} class="flex gap-3">
+            <${Thumb} src=${it.image_url} />
+            <div class="flex-1 min-w-0">
+              <p class="text-sm line-clamp-2">${pick(it, 'title')}</p>
+              <p class="text-xs text-muted mt-1 font-mono">${it.qty} × ${money(it.price)}</p>
+            </div>
+            <p class="text-sm font-semibold whitespace-nowrap">${money(it.qty * it.price)}</p>
+          </li>`)}
+        </ul>
+        <div class="flex justify-between pt-4 mt-6 border-t border-line text-lg font-bold"><span>${t('cart.total')}</span><span>${money(cart.total)}</span></div>
+      </aside>
+    </form>
+  <//>`;
+}
+
+function Orders() {
+  const { t, money, date } = useLang();
+  const { user, isAdmin, ready } = useAuth();
+  const { data, loading, error } = useAsync(() => (user ? api.listMyOrders(user.id) : Promise.resolve([])), [user?.id]);
+
+  if (!ready) return html`<${Spinner} />`;
+  if (!user) return html`<${LoginRequired} lead=${t('orders.loginLead')} />`;
+
+  return html`<${Page}>
+    <${PageHead} title=${t('orders.title')} />
+    ${isAdmin && html`<div class="mb-6 card p-4 flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+      <p class="text-sm text-muted flex items-center gap-2"><${Icon} name="shield" size=${16} />${t('orders.adminHint')}</p>
+      <${Link} to="/admin" class="btn-secondary h-10">${t('orders.toAdmin')}<//>
+    </div>`}
+    ${loading ? html`<${Spinner} />`
+      : error ? html`<p class="card p-6 text-danger text-sm">${t(error.code || 'err.generic')}</p>`
+      : !data.length ? html`<${Empty} icon="receipt" title=${t('orders.empty')} action=${html`<${Link} to="/collections" class="btn-primary">${t('home.ctaCollections')}<//>`} />`
+      : html`<ul class="space-y-4">${data.map((o) => html`<li key=${o.id} class="card">
+          <div class="flex flex-wrap items-center gap-x-6 gap-y-2 px-6 py-4 border-b border-line">
+            <span class="font-mono">#${o.number}</span>
+            <span class="text-sm text-muted">${date(o.created_at)}</span>
+            <${StatusBadge} status=${o.status} />
+            <span class="ml-auto font-bold">${money(o.total_amount)}</span>
+          </div>
+          <div class="px-6 py-4 text-sm flex justify-between gap-4">
+            ${o.post_id ? html`<${Link} to=${`/post/${o.post_id}`} class="hover:underline underline-offset-4">${o.post_title}<//>` : html`<span>${o.post_title}</span>`}
+            <span class="font-mono text-muted whitespace-nowrap">${o.quantity} × ${money(o.price)}</span>
+          </div>
+        </li>`)}</ul>`}
+  <//>`;
+}
+
+// ── pages/auth.js ──
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+const AuthShell = ({ title, lead, children, footer }) => html`
+  <main class="min-h-[calc(100vh-4rem)] grid place-items-center px-4 py-12">
+    <div class="w-full max-w-md">
+      <div class="mb-8 flex justify-center"><${Logo} size="lg" /></div>
+      <div class="card p-6 md:p-8">
+        <h1 class="h2">${title}</h1>
+        ${lead && html`<p class="text-muted text-sm mt-2">${lead}</p>`}
+        <div class="mt-8">${children}</div>
+      </div>
+      ${footer && html`<p class="mt-6 text-center text-sm text-muted">${footer}</p>`}
+    </div>
+  </main>`;
+
+// Shown after sign-up and when someone tries to log in before confirming.
+function CheckEmail({ email }) {
+  const { t } = useLang();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const resend = async () => {
+    setBusy(true);
+    try { await api.resendConfirmation({ email }); toast(t('auth.resent'), 'success'); }
+    catch (err) { toast(t(err.code || 'err.generic'), 'error'); } finally { setBusy(false); }
+  };
+  return html`<div class="space-y-6">
+    <div class="border border-line bg-char p-4 text-sm">
+      <p class="text-muted">${t('auth.checkEmailLead')}</p>
+      <p class="mt-1 font-medium break-all">${email}</p>
+    </div>
+    <p class="text-sm text-muted">${t('auth.checkEmailNext')}</p>
+    <${Link} to="/login" class="btn-primary w-full">${t('auth.toLogin')}<//>
+    <button type="button" class="btn-ghost w-full" disabled=${busy} onClick=${resend}>${t('auth.resend')}</button>
+  </div>`;
+}
+
+function Login() {
+  const { t } = useLang();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const next = params.get('next') || '/';
+  const [form, setForm] = useState({ email: '', password: '' });
+  const [error, setError] = useState('');
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setUnconfirmed(false);
+    if (!EMAIL_RE.test(form.email.trim())) return setError(t('auth.invalidEmail'));
+    if (!form.password) return setError(t('co.required'));
+    setBusy(true);
+    try {
+      await api.signIn({ email: form.email.trim(), password: form.password });
+      toast(t('auth.welcome'), 'success');
+      navigate(next);
+    } catch (err) {
+      if (err.code === 'err.notConfirmed') setUnconfirmed(true);
+      setError(t(err.code || 'err.generic'));
+    } finally { setBusy(false); }
+  };
+
+  if (unconfirmed) {
+    return html`<${AuthShell} title=${t('auth.checkEmailTitle')} lead=${t('err.notConfirmed')}>
+      <${CheckEmail} email=${form.email.trim()} />
+    <//>`;
+  }
+
+  return html`<${AuthShell} title=${t('auth.loginTitle')} lead=${t('auth.loginLead')}
+    footer=${html`${t('auth.noAccount')} <${Link} to="/register" class="text-fg underline underline-offset-4">${t('auth.register')}<//>`}>
+    <form onSubmit=${submit} noValidate class="space-y-6">
+      <${Field} id="l-email" label=${t('auth.email')}>
+        <input id="l-email" class="input" type="email" autoComplete="email" placeholder="name@example.com"
+          value=${form.email} onInput=${(e) => setForm({ ...form, email: e.target.value })} />
+      <//>
+      <${Field} id="l-pass" label=${t('auth.password')}>
+        <input id="l-pass" class="input" type="password" autoComplete="current-password"
+          value=${form.password} onInput=${(e) => setForm({ ...form, password: e.target.value })} />
+      <//>
+      ${error && html`<p class="text-sm text-danger" role="alert">${error}</p>`}
+      <button class="btn-primary w-full" disabled=${busy}>${t('auth.login')}</button>
+    </form>
+  <//>`;
+}
+
+function Register() {
+  const { t } = useLang();
+  const [form, setForm] = useState({ email: '', password: '', repeat: '' });
+  const [errors, setErrors] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [sentTo, setSentTo] = useState('');
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
+  const submit = async (e) => {
+    e.preventDefault();
+    const errs = {};
+    if (!EMAIL_RE.test(form.email.trim())) errs.email = t('auth.invalidEmail');
+    if (form.password.length < 8) errs.password = t('auth.passwordHint');
+    if (form.repeat !== form.password) errs.repeat = t('auth.passwordMismatch');
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+    setBusy(true);
+    try {
+      await api.signUp({ email: form.email.trim(), password: form.password });
+      setSentTo(form.email.trim());
+    } catch (err) {
+      setErrors({ form: t(err.code || 'err.generic') });
+    } finally { setBusy(false); }
+  };
+
+  if (sentTo) {
+    return html`<${AuthShell} title=${t('auth.checkEmailTitle')}><${CheckEmail} email=${sentTo} /><//>`;
+  }
+
+  const cls = (k) => `input ${errors[k] ? 'border-danger' : ''}`;
+  return html`<${AuthShell} title=${t('auth.registerTitle')} lead=${t('auth.registerLead')}
+    footer=${html`${t('auth.haveAccount')} <${Link} to="/login" class="text-fg underline underline-offset-4">${t('auth.login')}<//>`}>
+    <form onSubmit=${submit} noValidate class="space-y-6">
+      <${Field} id="r-email" label=${t('auth.email')} error=${errors.email}>
+        <input id="r-email" class=${cls('email')} type="email" autoComplete="email" placeholder="name@example.com" value=${form.email} onInput=${set('email')} />
+      <//>
+      <${Field} id="r-pass" label=${t('auth.password')} error=${errors.password} hint=${t('auth.passwordHint')}>
+        <input id="r-pass" class=${cls('password')} type="password" autoComplete="new-password" value=${form.password} onInput=${set('password')} />
+      <//>
+      <${Field} id="r-repeat" label=${t('auth.passwordRepeat')} error=${errors.repeat}>
+        <input id="r-repeat" class=${cls('repeat')} type="password" autoComplete="new-password" value=${form.repeat} onInput=${set('repeat')} />
+      <//>
+      ${errors.form && html`<p class="text-sm text-danger" role="alert">${errors.form}</p>`}
+      <button class="btn-primary w-full" disabled=${busy}>${t('auth.register')}</button>
+    </form>
+  <//>`;
+}
+
+function Profile() {
+  const { t } = useLang();
+  const { user, isAdmin, ready } = useAuth();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const [newEmail, setNewEmail] = useState('');
+  const [emailErr, setEmailErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  if (!ready) return html`<${Spinner} />`;
+  if (!user) return html`<${LoginRequired} />`;
+
+  const changeEmail = async (e) => {
+    e.preventDefault();
+    setEmailErr('');
+    if (!EMAIL_RE.test(newEmail.trim())) return setEmailErr(t('auth.invalidEmail'));
+    setBusy(true);
+    try {
+      await api.changeEmail({ newEmail: newEmail.trim() });
+      toast(t('profile.emailSent'), 'info', 6000);
+      setNewEmail('');
+    } catch (err) { toast(t(err.code || 'err.generic'), 'error'); } finally { setBusy(false); }
+  };
+  const logout = async () => { await api.signOut(); toast(t('auth.loggedOut')); navigate('/'); };
+
+  return html`<${Page}>
+    <${PageHead} title=${t('profile.title')} />
+    <div class="grid gap-8 lg:grid-cols-[320px_1fr] items-start">
+      <aside class="card p-6">
+        <div class="w-20 h-20 grid place-items-center border border-line bg-char text-3xl font-bold uppercase">${user.email[0]}</div>
+        <p class="mt-6 text-lg font-semibold break-all">${user.email}</p>
+        <dl class="mt-6 pt-6 border-t border-line text-sm">
+          <div class="flex justify-between"><dt class="text-muted">${t('profile.role')}</dt>
+            <dd class=${isAdmin ? 'text-neon flex items-center gap-1.5' : ''}>${isAdmin && html`<${Icon} name="shield" size=${14} />`}${t(isAdmin ? 'profile.roleAdmin' : 'profile.roleUser')}</dd></div>
+        </dl>
+        <div class="mt-6 space-y-3">
+          <${Link} to="/orders" class="btn-secondary w-full">${t('orders.title')}<//>
+          ${isAdmin && html`<${Link} to="/admin" class="btn-secondary w-full"><${Icon} name="chart" size=${16} />${t('nav.admin')}<//>`}
+          <button class="btn-danger w-full" onClick=${logout}><${Icon} name="logout" size=${16} />${t('auth.logout')}</button>
+        </div>
+      </aside>
+
+      <section class="card p-6 md:p-8">
+        <h2 class="eyebrow mb-6">${t('profile.emailTitle')}</h2>
+        <p class="label">${t('profile.currentEmail')}</p>
+        <p class="h-12 px-4 flex items-center border border-line bg-char break-all">${user.email}</p>
+        ${user.pendingEmail && html`<p class="mt-4 text-sm border border-line p-4">
+          <span class="text-muted">${t('profile.pending')}:</span> ${user.pendingEmail}
+          <span class="block text-xs text-muted mt-1">${t('profile.emailSent')}</span>
+        </p>`}
+        <form onSubmit=${changeEmail} noValidate class="mt-6 flex flex-col sm:flex-row gap-3 sm:items-end">
+          <div class="flex-1"><${Field} id="p-email" label=${t('profile.newEmail')} error=${emailErr}>
+            <input id="p-email" class="input" type="email" autoComplete="email" value=${newEmail} onInput=${(e) => setNewEmail(e.target.value)} />
+          <//></div>
+          <button class="btn-secondary" disabled=${busy || !newEmail.trim()}>${t('profile.changeEmail')}</button>
+        </form>
+      </section>
+    </div>
+  <//>`;
+}
+
+// ── pages/admin.js ──
+const STATUSES = ['pending', 'paid', 'completed', 'cancelled'];
+
+// Hidden page: not linked in the navigation, reachable via the Admin badge. Admin only.
+function Admin() {
+  const { isAdmin, ready } = useAuth();
+  if (!ready) return html`<${Spinner} />`;
+  if (!isAdmin) return html`<${Denied} />`;
+  return html`<${Dashboard} />`;
+}
+
+function Dashboard() {
+  const { t, money, date, pick } = useLang();
+  const toast = useToast();
+  const { data, loading, error, reload } = useAsync(
+    () => Promise.all([api.listPosts(), api.adminListOrders()]).then(([posts, orders]) => ({ posts, orders })),
+    []
+  );
+  const [openId, setOpenId] = useState(null);
+
+  if (loading) return html`<${Spinner} />`;
+  if (error || !data) return html`<${Page}><p class="card p-6 text-danger text-sm">${t(error?.code || 'err.generic')}</p><//>`;
+  const { posts, orders } = data;
+  const live = orders.filter((o) => o.status !== 'cancelled');
+  const grand = live.reduce((s, o) => s + Number(o.total_amount), 0);
+  const checkouts = new Set(live.map((o) => o.checkout_id)).size;
+  const totals = computePostTotals(posts, orders);
+  const open = orders.find((o) => o.id === openId);
+
+  const setStatus = async (id, status) => {
+    try { await api.adminUpdateOrderStatus(id, status); toast(t('admin.statusSaved'), 'success'); reload(); }
+    catch (err) { toast(t(err.code || 'err.generic'), 'error'); }
+  };
+
+  const th = 'px-4 h-12 font-normal text-left';
+  return html`<${Page}>
+    <${PageHead} eyebrow=${t('header.admin')} title=${t('admin.title')} lead=${t('admin.lead')}
+      action=${html`<${Link} to="/create-post" class="btn-primary self-start md:self-auto"><${Icon} name="plus" size=${16} />${t('posts.create')}<//>`} />
+
+    <dl class="grid grid-cols-1 sm:grid-cols-2 border border-line mb-12">
+      <div class="p-6 bg-char"><dt class="eyebrow">${t('admin.totalCollected')}</dt><dd class="text-4xl font-bold mt-2">${money(grand)}</dd></div>
+      <div class="p-6 bg-char border-t sm:border-t-0 sm:border-l border-line"><dt class="eyebrow">${t('admin.ordersCount')}</dt><dd class="text-4xl font-bold mt-2">${checkouts}</dd></div>
+    </dl>
+
+    <section class="mb-12">
+      <h2 class="h3 mb-4">${t('admin.orders')}</h2>
+      ${!orders.length ? html`<div class="card p-8 text-center text-muted">${t('admin.noOrders')}</div>` : html`
+      <div class="card overflow-x-auto">
+        <table class="w-full text-sm min-w-[1200px]">
+          <thead><tr class="border-b border-line eyebrow">
+            <th class=${`${th} pl-6`}>${t('orders.number')}</th>
+            <th class=${th}>${t('co.fullName')}</th>
+            <th class=${th}>Email</th>
+            <th class=${th}>${t('co.phone')}</th>
+            <th class=${th}>Telegram</th>
+            <th class=${th}>${t('co.address')}</th>
+            <th class=${th}>${t('orders.post')}</th>
+            <th class=${`${th} text-right`}>${t('admin.qty')}</th>
+            <th class=${`${th} text-right`}>${t('orders.total')}</th>
+            <th class=${th}>${t('orders.status')}</th>
+            <th class=${`${th} pr-6`}></th>
+          </tr></thead>
+          <tbody>
+            ${orders.map((o) => html`<tr key=${o.id} class="border-b border-line last:border-b-0 hover:bg-char cursor-pointer" onClick=${() => setOpenId(o.id)}>
+              <td class="pl-6 px-4 py-4 font-mono whitespace-nowrap">#${o.number}<div class="text-[11px] text-muted">${date(o.created_at)}</div></td>
+              <td class="px-4">${o.buyer_name}</td>
+              <td class="px-4 text-muted break-all">${o.email}</td>
+              <td class="px-4 whitespace-nowrap">${o.phone}</td>
+              <td class="px-4 text-muted">${o.telegram}</td>
+              <td class="px-4 text-muted max-w-[200px] truncate" title=${o.address}>${o.address}</td>
+              <td class="px-4 max-w-[200px] truncate" title=${o.post_title}>${o.post_title}</td>
+              <td class="px-4 text-right font-mono">${o.quantity}</td>
+              <td class="px-4 text-right font-semibold whitespace-nowrap">${money(o.total_amount)}</td>
+              <td class="px-4"><${StatusBadge} status=${o.status} /></td>
+              <td class="pr-6 px-4 text-right text-muted"><${Icon} name="arrowRight" size=${14} /></td>
+            </tr>`)}
+          </tbody>
+        </table>
+      </div>`}
+    </section>
+
+    <section>
+      <h2 class="h3 mb-4">${t('admin.byPost')}</h2>
+      <div class="card overflow-x-auto">
+        <table class="w-full text-sm min-w-[480px]">
+          <thead><tr class="border-b border-line eyebrow">
+            <th class=${`${th} pl-6`}>${t('admin.post')}</th>
+            <th class=${`${th} text-right`}>${t('admin.qty')}</th>
+            <th class=${`${th} pr-6 text-right`}>${t('admin.collected')}</th>
+          </tr></thead>
+          <tbody>
+            ${totals.map((r) => html`<tr key=${r.post.id} class="border-b border-line last:border-b-0">
+              <td class="pl-6 px-4 py-4"><${Link} to=${`/post/${r.post.id}`} class="hover:underline underline-offset-4">${pick(r.post, 'title')}<//></td>
+              <td class="px-4 text-right font-mono">${r.units}</td>
+              <td class="pr-6 px-4 text-right font-semibold whitespace-nowrap">${money(r.collected)}</td>
+            </tr>`)}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <${Modal} open=${!!open} onClose=${() => setOpenId(null)} title=${open ? `${t('admin.orderDetails')} #${open.number}` : ''}>
+      ${open && html`<div class="space-y-6">
+        <div>
+          <p class="eyebrow mb-3">${t('admin.contact')}</p>
+          <dl class="border border-line divide-y divide-line text-sm">
+            ${[
+              [t('co.fullName'), open.buyer_name],
+              ['Email', html`<a href=${`mailto:${open.email}`} class="underline underline-offset-4">${open.email}</a>`],
+              [t('co.phone'), html`<a href=${`tel:${open.phone.replace(/[^\d+]/g, '')}`} class="underline underline-offset-4">${open.phone}</a>`],
+              ['Telegram', html`<a href=${`https://t.me/${open.telegram.replace(/^@/, '')}`} target="_blank" rel="noopener noreferrer" class="underline underline-offset-4">${open.telegram}</a>`],
+              [t('co.address'), open.address],
+              [t('orders.date'), date(open.created_at)],
+            ].map(([k, v]) => html`<div key=${k} class="grid grid-cols-[120px_1fr] gap-4 px-4 py-3"><dt class="text-muted">${k}</dt><dd class="break-all">${v}</dd></div>`)}
+          </dl>
+          ${open.comment && html`<p class="mt-3 text-sm border border-line p-4 text-muted whitespace-pre-line"><span class="eyebrow block mb-2">${t('co.comment')}</span>${open.comment}</p>`}
+        </div>
+        <div>
+          <p class="eyebrow mb-3">${t('orders.items')}</p>
+          <ul class="border border-line divide-y divide-line text-sm">
+            <li class="flex justify-between gap-4 px-4 py-3">
+              <span>${open.post_title}</span>
+              <span class="font-mono whitespace-nowrap">${open.quantity} × ${money(open.price)}</span>
+            </li>
+            <li class="flex justify-between px-4 py-3 font-bold"><span>${t('cart.total')}</span><span>${money(open.total_amount)}</span></li>
+          </ul>
+        </div>
+        <div>
+          <label class="label" for="o-status">${t('admin.changeStatus')}</label>
+          <select id="o-status" class="input" value=${open.status} onChange=${(e) => setStatus(open.id, e.target.value)}>
+            ${STATUSES.map((s) => html`<option key=${s} value=${s}>${t(`status.${s}`)}</option>`)}
+          </select>
+        </div>
+        <button class="btn-secondary w-full" onClick=${() => setOpenId(null)}>${t('admin.close')}</button>
+      </div>`}
+    <//>
+  <//>`;
+}
+
+// ── main.js ──
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  return null;
+}
+
+function App() {
+  return html`<${HashRouter}>
+    <${ScrollToTop} />
+    <div class="min-h-screen flex flex-col bg-ink">
+      <${Header} />
+      <div class="flex-1">
+        <${Routes}>
+          <${Route} path="/" element=${html`<${Home} />`} />
+          <${Route} path="/collections" element=${html`<${PostList} />`} />
+          <${Route} path="/post/:id" element=${html`<${PostDetail} />`} />
+          <${Route} path="/create-post" element=${html`<${PostForm} mode="create" />`} />
+          <${Route} path="/edit-post/:id" element=${html`<${PostForm} mode="edit" />`} />
+          <${Route} path="/cart" element=${html`<${Cart} />`} />
+          <${Route} path="/checkout" element=${html`<${Checkout} />`} />
+          <${Route} path="/orders" element=${html`<${Orders} />`} />
+          <${Route} path="/login" element=${html`<${Login} />`} />
+          <${Route} path="/register" element=${html`<${Register} />`} />
+          <${Route} path="/profile" element=${html`<${Profile} />`} />
+          <${Route} path="/admin" element=${html`<${Admin} />`} />
+          <${Route} path="*" element=${html`<${NotFound} />`} />
+        <//>
+      </div>
+      <${Footer} />
+      <${BottomNav} />
+    </div>
+  <//>`;
+}
+
+createRoot(document.getElementById('root')).render(html`
+  <${LangProvider}><${ToastProvider}><${AuthProvider}><${CartProvider}>
+    <${App} />
+  <//><//><//><//>`);
+</script>
+</body>
+</html>
